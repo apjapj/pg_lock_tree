@@ -1,3 +1,11 @@
+## 1.5.2 (2026-12-02)
+
+PGXN packaging and public-name cleanup release. No SQL changes over 1.5.1: the 1.5.2 release
+script is the 1.5.1 SQL unchanged, and the 1.5.1 -> 1.5.2 update path is empty.
+
+The public tree no longer names the private runner host, the private harness, the private image
+pipeline, or the reserved extension. CI labels and image locations come from repository variables.
+
 ## 1.5.1 (2026-10-21)
 
 `lock_tree_history_size()` counts samples with one `GROUP BY` pass instead of `count(DISTINCT
@@ -1033,7 +1041,7 @@ hold an older baked copy of the extension, but the image contains no `pg_lock_tr
 
 A job that started its own Postgres with the checkout mounted worked perfectly by hand and failed
 in 9 seconds in CI, because a job container has no `docker` binary. What works is a dedicated job
-image built in `internal-tooling` (`apjapj/pg-runner:18-20261007`) carrying PostgreSQL 18, pg_cron,
+image built by the internal image pipeline (a dated PostgreSQL runner image) carrying PostgreSQL 18, pg_cron,
 pgTAP and the toolchain, with a dedicated runner label pointing at it and `docker` untouched.
 The job needs no apt, no docker and no socket: `pg-start`, `make install`, `CREATE EXTENSION`.
 
@@ -4451,4 +4459,4 @@ First release. Pure SQL, PostgreSQL 14+.
   only for sessions already waiting on a heavyweight lock. Sample every few seconds at most,
   never in a tight loop.
 - Behaviour that needs `max_prepared_transactions > 0` (the prepared-transaction path) is
-  covered by `test/04_prepared.sql`; the shared `internal-tooling` compose file sets it.
+  covered by `test/04_prepared.sql`; the shared internal compose file sets it.

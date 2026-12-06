@@ -1,0 +1,29 @@
+--- a/pg_lock_tree--1.5.2.sql
++++ b/pg_lock_tree--1.5.2.sql
+@@ -2962,6 +2962,7 @@
+ )
+ RETURNS TABLE (
+   sampled_at    timestamptz,
++  samples       bigint,
+   peak_sessions int,
+   longest_wait  interval,
+   total_wait    interval,
+@@ -2984,10 +2985,6 @@
+   -- present, which is a sensible thing for it to mean; since is not optional because a NULL cannot
+   -- become an index bound and would silently become a full scan.
+   --
+-  -- No `samples` column in 1.1.9. It was here in 1.1.8 and was hard-coded to 1::bigint, because the
+-  -- result is already one row per instant and the column therefore carried no information at all: one
+-  -- distinct value across 100,000 rows. A column that cannot vary is a column a caller has to wonder
+-  -- about, and it was dropped rather than given a meaning it could not have.
+   RETURN QUERY
+   WITH matched AS (
+     SELECT a.sampled_at, a.pid, a.wait_age, a.application_name, a.query
+@@ -3035,6 +3032,7 @@
+     GROUP BY m.sampled_at
+   )
+   SELECT p.sampled_at,
++         1::bigint   AS samples,
+          p.peak_sessions,
+          p.longest_wait,
+          p.total_wait,

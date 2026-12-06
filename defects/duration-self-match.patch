@@ -1,0 +1,36 @@
+--- a/pg_lock_tree--1.5.2.sql
++++ b/pg_lock_tree--1.5.2.sql
+@@ -3433,16 +3433,6 @@
+       ON w.sampled_at = r.sampled_at
+      AND w.root_pid  = r.root_pid
+      AND coalesce(w.root_object, '') = coalesce(r.root_object, '')
+-     -- AND w.depth > 0, and that clause is a bug fixed in 0.15 rather than a style choice. A root row
+-     -- carries its own pid in root_pid, so the join above matched every root to ITSELF and
+-     -- count(w.pid) counted the blocker among its own blocked. Measured: a root with two waiters
+-     -- behind it reported blocked_sessions_peak = 3.
+-     --
+-     -- It survived because test/17 computed its expected peak with the same self-matching join, so the
+-     -- test agreed with the bug and passed. An expectation derived from the expression under test is
+-     -- not an expectation. test/19's fixture is built from depth values directly and is what caught
+-     -- it.
+-     AND w.depth > 0
+     -- 1.1.5: the waiter side is bounded explicitly. PostgreSQL does not carry a >= bound on
+     -- r.sampled_at across the equality w.sampled_at = r.sampled_at, so before this the waiter
+     -- side stayed inside the window only if the planner happened to pick a nested loop and probe
+@@ -3617,16 +3607,6 @@
+       ON w.sampled_at = r.sampled_at
+      AND w.root_pid  = r.root_pid
+      AND coalesce(w.root_object, '') = coalesce(r.root_object, '')
+-     -- AND w.depth > 0, and that clause is a bug fixed in 0.15 rather than a style choice. A root row
+-     -- carries its own pid in root_pid, so the join above matched every root to ITSELF and
+-     -- count(w.pid) counted the blocker among its own blocked. Measured: a root with two waiters
+-     -- behind it reported blocked_sessions_peak = 3.
+-     --
+-     -- It survived because test/17 computed its expected peak with the same self-matching join, so the
+-     -- test agreed with the bug and passed. An expectation derived from the expression under test is
+-     -- not an expectation. test/19's fixture is built from depth values directly and is what caught
+-     -- it.
+-     AND w.depth > 0
+     -- 1.1.5: the waiter side is bounded explicitly. PostgreSQL does not carry a >= bound on
+     -- r.sampled_at across the equality w.sampled_at = r.sampled_at, so before this the waiter
+     -- side stayed inside the window only if the planner happened to pick a nested loop and probe

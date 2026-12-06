@@ -1,0 +1,10 @@
+id=redact-scram-colon
+class=secret
+found=the 1.0.0 review, 2026-10-05
+fixed=1.0.1
+test=test/21_redaction.sql
+detail=lock_tree_redact()'s SCRAM pattern class did not include ':', so it could not get past the
+       iteration count in a real verifier - SCRAM-SHA-256$4096:<salt>$<StoredKey>:<ServerKey> - and
+       left the credential in the history. The fixture 1.0.0 tested with did not have the colon.
+       1.0.1 adds it to the class. test/21 stores a real server verifier and fails when any of it
+       survives.

@@ -76,3 +76,19 @@ Fix the bug and keep the check that caught it. Then save the reverse of the fix 
 passes while the patch is applied, the defect is not caught and the run is red. A defect no pgTAP
 file can see names its `command` instead, and gives it a distinct "could not run" exit code so a
 setup failure is never read as a catch.
+
+## Not recorded, and why
+
+Two defects are deliberately absent.
+
+- **1.1.9's wrong timings.** The 1.1.8 figures were measured on windows containing no rows and were
+  corrected in 1.1.9 and 1.1.10. They are prose in CHANGELOG.md, not behaviour: no test can fail when
+  a changelog quotes the wrong number, so there is no catcher to re-inject, and a cell would pin a
+  sentence rather than a defect.
+- **1.1.10's upgrade-path fix.** The 1.1.8 -> 1.1.9 dependents check was wrong, and 1.1.10 ships a
+  direct 1.1.8 -> 1.1.10 script to go around it. The defect exists only while an old version is
+  installed and updated; this harness loads the current release script into a fresh state and does
+  not install historical versions. `scripts/check-upgrade.sh` is the catcher, but it exits 2 here
+  with "extension is not installed on this server (make install first)", so a cell would be
+  could-not-run on every run. Recording it needs the harness to install the extension and take an
+  upgrade path, which is a harness change rather than a cell.

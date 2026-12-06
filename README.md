@@ -3,7 +3,7 @@
 [![CI](https://github.com/apjapj/pg_lock_tree/actions/workflows/test.yml/badge.svg)](https://github.com/apjapj/pg_lock_tree/actions/workflows/test.yml)
 [![Licence: PostgreSQL](https://img.shields.io/badge/licence-PostgreSQL-blue.svg)](LICENSE)
 
-Readable lock-wait trees for PostgreSQL 14 and later. 14 stays tested past its November 2026 end of life, until PostgreSQL 19 is stable.
+Readable lock-wait trees for PostgreSQL 14 and later. 14 stays tested past its November 2026 end of life, including 1.5.2.
 
 When a database "hangs", it is usually one session at the front of a lock queue with everything
 else waiting politely behind it. This extension shows that queue as a tree, names the root
@@ -13,12 +13,9 @@ Pure SQL. No C, no background worker, no `shared_preload_libraries`, no restart.
 
 | | |
 |---|---|
-| Current release | **v1.5.1** (green on the PG 14 to 19rc1 matrix) |
+| Current release | **v1.5.2** (green on the PG 14 to 19.0 CI matrix) |
 | Requires | PostgreSQL 14+, a superuser for `CREATE EXTENSION` |
 | Licence | PostgreSQL |
-
-The CI badge renders once this repository is public. Until then it shows as a broken image, which is
-the lesser of the two awkward options: the alternative is a commit after publication purely to add it.
 
 Two requirements that are easy to miss, both stated here because the install is the first thing anyone
 tries. `make install` needs a **superuser shell** and the **server development headers**
@@ -29,6 +26,27 @@ On **RDS, Aurora or another managed instance the install path is untested.** You
 `make install` there at all. The extension is pure SQL, which is what makes it plausible: AWS's
 `pg_tle` loads SQL extensions without filesystem access. Plausible is not tested, and
 [INSTALL.md section C](INSTALL.md#c-on-rds-aurora-or-another-managed-instance) says so in full.
+
+## Replication CI
+
+The `replication` workflow runs the physical-async (P1) topology on PostgreSQL 14, 15, 16, 17, 18
+and 19.0. The extension is installed on the entry server, carried to a physical standby by a base
+backup, and then checked on the standby: the functions and relations exist, and the standby's tree
+contains none of the primary's sessions. A deliberately blocked pair on the primary is checked in
+the primary's own tree.
+
+`REPLICATION_FORGE_URL` is a repository variable and `REPLICATION_READ_TOKEN` is a repository
+secret; neither is printed. If either is absent, the job reports `not measured` with the missing
+name rather than passing.
+
+## PostgreSQL 13 and older
+
+PostgreSQL 13 and older are not supported. On PostgreSQL 13.23 (2026-10-29), `CREATE EXTENSION
+pg_lock_tree` fails with:
+
+```text
+PostgreSQL 13 and older: needs PostgreSQL 14 or later; this is 13.x
+```
 
 ## The incident, end to end
 
