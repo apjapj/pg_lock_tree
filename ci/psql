@@ -8,10 +8,9 @@
 # "createdb: connection to server on socket ... role does not exist", because the call went to the
 # runner's own socket, and the runner has no PostgreSQL at all.
 #
-# Why a shim rather than an apt client: PGDG does not package postgresql-client-19 while PostgreSQL 19
-# is a beta, so a runner cannot be given a client whose major matches the server for the one version
-# this suite most needs to cover. The server's container already carries the exactly-matching client,
-# so using that removes the version coupling entirely and means a future beta needs no workflow edit.
+# Why a shim rather than an apt client: the server's container already carries the exactly-matching
+# client, so using that removes the version coupling entirely and means a new major needs no workflow
+# edit.
 #
 # Put ci/ first on PATH to use it.
 #

@@ -1,0 +1,25 @@
+--- a/pg_lock_tree--1.5.2.sql
++++ b/pg_lock_tree--1.5.2.sql
+@@ -2995,21 +2995,7 @@
+     WHERE a.sampled_at >= statement_timestamp() - since
+       AND a.sampled_at < coalesce(statement_timestamp() - until, statement_timestamp())
+       -- NULL passes, so a caller who does not care about the lock tag does not have to name one.
+-      --
+-      -- ESCAPED, which is the 1.1.9 correction. This was ILIKE '%' || waiting_like || '%', so the
+-      -- argument behaved as a PATTERN and a search for a relation named t_ matched every tag in the
+-      -- archive. Measured on the 5,184,000-row fixture: waiting_like => 't_' returned 2,708,221
+-      -- samples across four different tags, and 't%' returned every sample, where no relation was
+-      -- named t_ at all. With both characters escaped, 't_' correctly returns nothing.
+-      --
+-      -- The argument is documented and named as a SUBSTRING, which is what a DBA searching for a lock
+-      -- tag means. The escape character is a backslash, chosen because it is not the default for
+-      -- ILIKE and therefore does not collide with a caller's own habit, and the backslash itself is
+-      -- doubled first so a caller can still match a literal one.
+-      AND (waiting_like IS NULL
+-           OR a.waiting_for ILIKE '%'
+-                || replace(replace(replace(waiting_like, '\', '\\'), '%', '\%'), '_', '\_')
+-                || '%' ESCAPE '\')
++      AND (waiting_like IS NULL OR a.waiting_for ILIKE '%' || waiting_like || '%')
+       AND (application IS NULL OR a.application_name = application)
+       -- A null wait_age on a root row is not a short wait, it is an unrecorded one, so the
+       -- comparison is explicit rather than relying on NULL ordering.

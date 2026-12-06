@@ -37,10 +37,11 @@ image="pg-lock-tree-ci:$v"
 docker rm -f -v "$name" >/dev/null 2>&1 || true
 
 printf '== build %s\n' "$image"
-# 19rc1 is the image tag; the apt package inside it is postgresql-19. Passing the tag through as the
+# 19.0 is the image tag; the apt package inside it is postgresql-19. Passing the tag through as the
 # apt version stops the matrix at its last version with "Unable to locate package", so strip any
-# beta/rc suffix here rather than in the Dockerfile, where the reason would be less obvious.
-apt=${v%%beta*}; apt=${apt%%rc*}
+# beta/rc suffix and the dotted minor here rather than in the Dockerfile, where the reason would be
+# less obvious.
+apt=${v%%[a-z]*}; apt=${apt%%.*}
 # WITH_MAKE=1 only for the install-path job, which runs `make install` inside the container. See
 # ci/Dockerfile for why that cannot be done any other way.
 withmake=0; [ "${4:-}" = make ] && withmake=1

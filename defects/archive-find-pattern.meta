@@ -1,0 +1,11 @@
+id=archive-find-pattern
+class=search
+found=the review of 1.1.8, 2026-10-08
+fixed=1.1.9
+test=test/24_archive_find.sql
+detail=lock_tree_archive_find() passed waiting_like straight into ILIKE, so the argument behaved as
+       a PATTERN although it is documented and named as a substring. On the 5,184,000-row fixture
+       waiting_like => 't_' returned 2,708,221 samples across four different tags, and 't%' returned
+       every sample in the window, where no relation was named t_ at all. 1.1.9 escapes %, _ and the
+       backslash itself, so only a real tag matches. test/24 asserts a literal underscore and a
+       literal percent.

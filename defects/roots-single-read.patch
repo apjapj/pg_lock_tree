@@ -1,0 +1,29 @@
+--- a/pg_lock_tree--1.5.2.sql
++++ b/pg_lock_tree--1.5.2.sql
+@@ -730,15 +730,6 @@
+ )
+ LANGUAGE sql STABLE
+ AS $$
+-  -- The tree is read ONCE, through a MATERIALIZED CTE. This function joins the tree to itself, and
+-  -- two direct references to lock_tree made PostgreSQL plan and run the view's whole CTE chain
+-  -- twice: planning alone was 5 to 8 ms warm (18 to 26 ms cold) and execution doubled. Reading it
+-  -- once halves that, and it also removes a consistency hole: the view reads pg_stat_activity and
+-  -- pg_locks through volatile functions, so two independent evaluations can disagree mid-query and
+-  -- join a row against a later snapshot of itself.
+-  WITH tree AS MATERIALIZED (
+-    SELECT * FROM @extschema@.lock_tree
+-  )
+   SELECT r.pid,
+          r.root_object,
+          r.state,
+@@ -773,8 +764,8 @@
+   -- Both sides of the join carry root_object, because it is part of the root's identity. Joining
+   -- on pid alone put every prepared root against every prepared waiter, so two of them summed
+   -- into one row claiming the combined wait count.
+-  FROM tree r
+-  JOIN tree t
++  FROM @extschema@.lock_tree r
++  JOIN @extschema@.lock_tree t
+     ON t.root_pid = r.pid AND t.root_object IS NOT DISTINCT FROM r.root_object
+   WHERE r.depth = 0
+   GROUP BY r.pid, r.state, r.usename, r.datname, r.application_name,

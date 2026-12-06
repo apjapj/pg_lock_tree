@@ -9,7 +9,7 @@ it. `.github/workflows/test.yml` calls them.
 ```
 
 The version argument is the **Docker image tag**, not the apt version, and they are not the same
-string. `19rc1` is the tag; the Debian package inside that image is `postgresql-19`. Using the tag
+string. `19.0` is the tag; the Debian package inside that image is `postgresql-19`. Using the tag
 for both stops the matrix at its last version with `Unable to locate package`. `server.sh` derives the
 apt version and passes it separately.
 
@@ -59,7 +59,7 @@ export PGHOST=127.0.0.1 PGPORT=5518 PGUSER=postgres PGPASSWORD=test PGDATABASE=p
 ./ci/server.sh down
 ```
 
-Ports 5514 to 5519 are used by `ci/job.sh`. The `internal-tooling` test containers occupy 5414 to 5419, so
+Ports 5514 to 5519 are used by `ci/job.sh`. The internal test containers occupy 5414 to 5419, so
 the two ranges do not collide.
 
 ## The gate that reads these runs

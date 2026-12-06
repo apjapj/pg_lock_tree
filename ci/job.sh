@@ -38,7 +38,7 @@ fi
 # Numerically, not by concatenation: 55$19beta4 is 5519beta4, which docker rejects as a host port with
 # an error that reads like a malformed number rather than a beta suffix. Stripping the non-digits gives
 # 5519 for the tag 19beta4, which is what the port means.
-num=${v//[^0-9]/}
+num=${v%%.*}; num=${num//[^0-9]/}
 port=55$num
 container=pg-lock-tree-ci
 fail=0

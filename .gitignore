@@ -21,3 +21,4 @@ scenarios/out/
 *FAIL*
 *not ok*
 report.json
+build/

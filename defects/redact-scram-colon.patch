@@ -1,0 +1,11 @@
+--- a/pg_lock_tree--1.5.2.sql
++++ b/pg_lock_tree--1.5.2.sql
+@@ -2250,7 +2250,7 @@
+         --
+         -- i, because 1.0.0 matched only the exact case. Still cannot swallow a quote, a bracket or
+         -- a space, so it stops at the closing delimiter of the literal it sits in.
+-        'SCRAM-SHA-256(?:-PLUS)?\$[A-Za-z0-9+/=:$]+',
++        'SCRAM-SHA-256(?:-PLUS)?\$[A-Za-z0-9+/=$]+',
+         'SCRAM-SHA-256$<redacted>',
+         'gi'),
+       -- An md5 verifier: 'md5' followed by 32 hex digits with no separator. Case-insensitive hex,

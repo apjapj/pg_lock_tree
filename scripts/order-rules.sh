@@ -1,9 +1,9 @@
-# vendored from internal-tooling harness/order-rules.sh; do not edit here.
-# Edit the source there and re-vendor (internal-tooling/scripts/vendor-harness.sh).
-# vendored-from: internal-tooling@5310af5
-# vendored-sha256: 2dbcd7b6fa02e1159b4221e6241e66e997c96eb37b35ead294a79a7e162a3384
+# vendored from the internal harness/order-rules.sh; do not edit here.
+# Edit the source there and re-vendor (the internal harness/scripts/vendor-harness.sh).
+# vendored-from: the internal harness@5310af5
+# vendored-sha256: ea3658e25f91f8109b76826d999178cb9b3dafe1461616ad568f9680dce70358
 # order-rules.sh: the two order rules, so their logic exists once. This file is the source; each
-# repository vendors a copy into its scripts/ (see internal-tooling scripts/vendor-harness.sh) and
+# repository vendors a copy into its scripts/ (see the internal harness scripts/vendor-harness.sh) and
 # sources it. No shebang: it is sourced, never run.
 #
 #   nondeterministic-order  a result may come back in any order

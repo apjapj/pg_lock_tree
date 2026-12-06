@@ -23,8 +23,8 @@ permissions:
 
 jobs:
   pgtap:
-    # The PostgreSQL pool label, not docker, and deliberately so. The label below is the name the
-    # self-hosted runner registered with Forgejo and must match it exactly; it is functional, not prose.
+    # The PostgreSQL pool label, not docker, and deliberately so. The label variable below must
+    # match the name the self-hosted runner registered with Forgejo exactly; it is functional, not prose.
     #
     # `docker` is advertised by two self-hosted runners on this instance. A job on `docker` is therefore placed on whichever runner polls
     # first, and that is not a property this workflow can reason about. It bit hard: for months
@@ -41,17 +41,17 @@ jobs:
     # lint.yml and secrets.yml stay on `docker` on purpose. They pull nothing private, so they
     # run correctly on either host, and they are not PostgreSQL-specific enough to belong in a
     # pool named for it.
-    runs-on: babar-pg
+    runs-on: ${{ vars.PG_RUNNER_LABEL }}
     strategy:
       fail-fast: false
       matrix:
         # Ascending, and that is now cosmetic rather than load-bearing. A previous commit put
-        # 19rc1 first to test whether the job that failed was failing by position in the matrix
+        # the 19 entry first to test whether the job that failed was failing by position in the matrix
         # or by being the beta image. It was neither: Forgejo sorts permutations by value, so
-        # 19rc1 was always dispatched last, and being dispatched last is what put it on the
+        # the 19 entry was always dispatched last, and being dispatched last is what put it on the
         # other runner. With runs-on pinned to the pool label the order no longer decides anything, so
-        # it goes back to the order internal-tooling builds the images in.
-        pg_version: ["14", "15", "16", "17", "18", "19rc1"]   # keep in step with internal-tooling
+        # it goes back to the order the image build uses.
+        pg_version: ["14", "15", "16", "17", "18", "19.0"]   # keep in step with the image build
     services:
       postgres:
         # The private registry, from a repository variable rather than written here.
@@ -63,8 +63,8 @@ jobs:
         # book, which exists for the same reason: which registry you pull from is
         # environment, not content.
         # 
-        # The runner pool label is deliberately NOT parameterised: it must match the
-        # name the runner registered exactly, so it is functional, not configuration.
+        # The runner pool label comes from PG_RUNNER_LABEL and must match the name the
+        # runner registered exactly, so it is functional, not configuration.
         image: ${{ vars.PG_TEST_REGISTRY }}/pg-test:${{ matrix.pg_version }}
         env:
           # the throwaway password for a disposable test container, not a credential.
@@ -98,7 +98,7 @@ jobs:
         # No apt step, and that is the point of the pool's runner image: it carries
         # postgresql-client-18, pg_prove and libtap-parser-sourcehandler-pgtap-perl, so the matrix
         # used to pay an apt-get per job to install what was already present. Verified in
-        # apjapj/pg-runner:18: pg_prove takes a test file to PASS with nothing installed first.
+        # the PostgreSQL runner image: pg_prove takes a test file to PASS with nothing installed first.
         #
         # It also drops the last per-job dependency on the Debian mirror being reachable, which is
         # the fragility secrets.yml was refactored away from: a security gate should not depend on
@@ -153,13 +153,13 @@ jobs:
   # deliberately does not do that: it loads the release SQL straight into public on a separate
   # service container.
   #
-  # This job runs on the PostgreSQL pool label, backed by internal-tooling's apjapj/pg-runner:18 image.
+  # This job runs on the PostgreSQL pool label, backed by the PostgreSQL runner image.
   # The runner pre-bakes the PostgreSQL 18 stack (pg_cron, pg_stat_statements, max_prepared_transactions=10),
   # developer headers, and the pg-start startup helper. This allows full in-job CREATE EXTENSION
   # execution without mounting /var/run/docker.sock or running sibling Docker containers.
   install-path-checks:
     name: install-path checks
-    runs-on: babar-pg
+    runs-on: ${{ vars.PG_RUNNER_LABEL }}
     env:
       PGUSER: postgres
       PGDATABASE: postgres
@@ -214,7 +214,7 @@ jobs:
   # script loaded into it, dropped with FORCE. The pg-test image carries the max_prepared_transactions
   # and pg_cron settings a scratch database inherits. See defects/README.md.
   defects:
-    runs-on: babar-pg
+    runs-on: ${{ vars.PG_RUNNER_LABEL }}
     services:
       postgres:
         image: ${{ vars.PG_TEST_REGISTRY }}/pg-test:18
@@ -247,13 +247,13 @@ jobs:
   #   pgxn/pgxn-tools, https://github.com/pgxn/docker-pgxn-tools: pgxn-bundle calls
   #   `pgxn validate-meta META.json` (the same PGXN::Meta::Validator).
   #
-  # The babar-pg runner has no Docker socket, so the validator is installed from CPAN into the
+  # The PostgreSQL runner has no Docker socket, so the validator is installed from CPAN into the
   # runner's home directory instead of using the pgxn/pgxn-tools image. The job reads a tag and the
   # current stable pgxn.toml, builds from the tag with git archive, and checks the zip has exactly
   # one top-level directory. The API check is GET-only.
   pgxn:
     name: PGXN package dry run
-    runs-on: babar-pg
+    runs-on: ${{ vars.PG_RUNNER_LABEL }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
