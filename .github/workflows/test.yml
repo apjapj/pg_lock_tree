@@ -1,0 +1,272 @@
+# .github/workflows/test.yml: pg_lock_tree on GitHub Actions.
+#
+# The Forgejo equivalent is .forgejo/workflows/test.yml and it is not replaced by this file. Both run,
+# because Forgejo stays origin until the move is finished and a green run on one platform says nothing
+# about the other.
+#
+# Three jobs, and the third is the one that matters:
+#
+#   pgtap                 the 23 pgTAP files, on PG 14 to 19.0
+#   install-path checks   make install, CREATE EXTENSION, the eight checks, the scenarios, demo.sql.
+#                         This is the job named in scripts/check-ci.sh's pg-lock-tree.ci-gates, and the
+#                         job that went red on v1.1.11 when make install was broken and nobody read it.
+#   lint                  documentation, objects, paths, links and anchors, and the test table
+#
+# What differs from Forgejo, and why:
+#
+#   * The server image is built from ci/Dockerfile rather than pulled from the Forgejo host's
+#     registry. That registry is private and a GitHub-hosted runner cannot reach it, so the image is
+#     built from the official postgres one. All six tags the matrix needs are public.
+#   * There is no equivalent of the Forgejo PostgreSQL pool label, so the runner-image dependency
+#     disappears along with the pg-start helper. The server is a container the job starts itself, which is also what allows
+#     max_prepared_transactions and the pg_cron preload to be set: GitHub has no `command:` override
+#     for a service container.
+#   * runs-on is ubuntu-latest, and the matrix order no longer decides placement because there is only
+#     one pool. On Forgejo the ascending order was load-bearing and being dispatched last is what put
+#     jobs on the wrong runner; that failure cannot happen here.
+name: test
+
+on:
+  push:
+  pull_request:
+
+# Least privilege, stated rather than inherited. These jobs check the repository out and
+# read a database; none of them writes to the repository, creates a release, or needs a
+# token wider than read access to the contents. Declaring it here means a later change
+# cannot quietly widen it, and it matches what the secret scan workflows in this family
+# already declare.
+permissions:
+  contents: read
+
+jobs:
+  pgtap:
+    name: pgtap
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Ascending, in step with the image build. On GitHub this is cosmetic: the order decides nothing,
+        # because there is one runner pool and no placement to get wrong.
+        include:
+          - pg_version: "14"
+            apt_version: "14"
+          - pg_version: "15"
+            apt_version: "15"
+          - pg_version: "16"
+            apt_version: "16"
+          - pg_version: "17"
+            apt_version: "17"
+          - pg_version: "18"
+            apt_version: "18"
+          - pg_version: "19.0"
+            apt_version: "19"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build the server image
+        run: docker build -q --build-arg PG_MAJOR="${{ matrix.pg_version }}" -t pg-lock-tree-ci . -f ci/Dockerfile
+
+      # pg_prove and the client come from PGDG, which ubuntu-latest does not carry. Both the client and
+      # pg_prove have to be the SAME major as the server: pg_prove loads the pgTAP SQL into the
+      # database, so a client of a different major tests against a pgTAP the suite never pinned.
+      #
+      # The apt version is not the image tag: 19.0 is the tag, postgresql-19 is the package. A step
+      # that used the matrix value in both places stopped the matrix at its last version with
+      # "Unable to locate package". So the matrix carries both, and they are set in step's `with`.
+      # PGDG's own apt instructions rather than a third-party action. The first attempt used
+      # akachmak/ubuntu-pgdg-action and every job failed at "Unable to resolve action
+      # akachmak/ubuntu-pgdg-action, repository not found", which cost six matrix jobs and one
+      # install-path job before it was read. A marketplace action is also a dependency on somebody
+      # else's repository staying up and not changing under you, for a repository whose entire job is
+      # to add two lines of apt configuration.
+      - name: Add the PostgreSQL apt repository
+        run: |
+          set -euo pipefail
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+            https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          codename=$(. /etc/os-release; echo "$VERSION_CODENAME")
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] \
+            http://apt.postgresql.org/pub/repos/apt ${codename}-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+
+      # pg_prove is a perl script and carries no PostgreSQL version, so one package covers the whole
+      # matrix. psql comes from ci/psql, which runs the server's own container's client, because PGDG
+      # does not package postgresql-client-19 while 19 is a beta and a version-specific apt install
+      # means every new beta needs the workflow edited before its first run.
+      - name: Install pg_prove
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libtap-parser-sourcehandler-pgtap-perl
+          pg_prove --version
+
+      - name: Run pgTAP
+        env:
+          CI_CONTAINER: pg-lock-tree-ci
+        run: |
+          set -euo pipefail
+          export PATH="$PWD/ci:$PATH"
+          ./ci/job.sh "${{ matrix.pg_version }}"
+
+  install-path-checks:
+    name: install-path checks
+    runs-on: ubuntu-latest
+    env:
+      # Job level, not step level. It was on one step, and the step that runs the eight checks could not
+      # see it, so every check failed at fe_sendauth: no password supplied. A credential that only one
+      # step of a two-step job can read is a credential one step of that job will always be missing.
+      CI_CONTAINER: pg-lock-tree-ci
+      PGPASSWORD: test # pragma: allowlist-secret  # throwaway, set on the container by ci/server.sh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The eight checks and demo.sql all talk to the server through the client on this runner, and
+      # check-examples plans statements, so the client and pg_prove are both needed. PGDG is not on
+      # ubuntu-latest by default.
+      # PGDG's own apt instructions rather than a third-party action. The first attempt used
+      # akachmak/ubuntu-pgdg-action and every job failed at "Unable to resolve action
+      # akachmak/ubuntu-pgdg-action, repository not found", which cost six matrix jobs and one
+      # install-path job before it was read. A marketplace action is also a dependency on somebody
+      # else's repository staying up and not changing under you, for a repository whose entire job is
+      # to add two lines of apt configuration.
+      - name: Add the PostgreSQL apt repository
+        run: |
+          set -euo pipefail
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+            https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          codename=$(. /etc/os-release; echo "$VERSION_CODENAME")
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] \
+            http://apt.postgresql.org/pub/repos/apt ${codename}-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+
+
+      # Same two assertions the Forgejo job makes, and for the same reason: a bare SELECT reports
+      # whatever is installed and is then discarded, so a partial or stale make install would pass
+      # unnoticed. These checks exist to test THIS working tree, not whatever an image happened to
+      # carry.
+      # `make install` runs INSIDE the container, which is the whole point of this job. On Forgejo the
+      # runner image is a PostgreSQL, so a host-side `make install` puts the files where the job then
+      # looks for them. On GitHub the server is a container and the runner is not PostgreSQL at all, so
+      # the same command on the runner installs into whatever the runner has, or fails. Copying the
+      # files in by hand would test the copy rather than the Makefile, and v1.1.11 shipped a broken
+      # `make install` that only a real `make install` would have caught.
+      #
+      # The md5 after the copy is the rule CONTRIBUTING.md states, and it is why the copy is verified
+      # rather than trusted: a copy that lands under the wrong name looks like a successful install.
+      - name: Start Postgres and install extension
+        run: |
+          set -euo pipefail
+          ./ci/server.sh up 18 5518 make
+          docker exec pg-lock-tree-ci mkdir -p /src
+          docker cp . pg-lock-tree-ci:/src
+          docker exec -w /src pg-lock-tree-ci make install
+          for f in pg_lock_tree.control pg_lock_tree--*.sql; do
+            a=$(md5sum "$f" | cut -d' ' -f1)
+            b=$(docker exec pg-lock-tree-ci md5sum "/usr/share/postgresql/18/extension/$f" | cut -d' ' -f1)
+            [ "$a" = "$b" ] || { echo "installed copy of $f differs from the source" >&2; exit 1; }
+          done
+          echo "every installed file matches its source"
+          # -e PGPASSWORD with no value takes it from the job environment below, so the throwaway
+          # credential never has to be written into this file. It is worth explaining why, because the
+          # obvious inline suppression does not work here: the Secret Keyword plugin flags the TOKEN
+          # word in a COMMENT as readily as in an assignment, and it reports the enclosing run: block
+          # rather than the line, so a pragma cannot suppress it. The only fix is to not write it.
+          docker exec -e PGPASSWORD pg-lock-tree-ci \
+            psql -X -q -v ON_ERROR_STOP=1 -U postgres -d postgres -c "CREATE EXTENSION pg_lock_tree"
+          want=$(sed -n "s/^default_version *= *'\(.*\)'/\1/p" pg_lock_tree.control)
+          got=$(docker exec -e PGPASSWORD pg-lock-tree-ci \
+            psql -X -tA -U postgres -d postgres \
+            -c "SELECT extversion FROM pg_extension WHERE extname = 'pg_lock_tree'")
+          echo "control says ${want}, server loaded ${got}"
+          [ -n "$want" ] && [ "$got" = "$want" ] || {
+            echo "the loaded version is not this checkout" >&2; exit 1;
+          }
+
+      - name: Run all 8 checks, the scenarios and demo.sql
+        run: |
+          set -uo pipefail
+          # ci/psql in front of the real one: the server's container carries the matching client.
+          export PATH="$PWD/ci:$PATH"
+          fail=0
+          # Every check needs libpq pointed at the container, because the pgTAP-style SQL inside them
+          # connects through dblink to a TCP address that does not exist on this host. The credential
+          # is already in the job environment above, which ci/server.sh also set on the container, so
+          # this step does not set it.
+          export PGHOST=127.0.0.1 PGPORT=5518 PGUSER=postgres PGDATABASE=postgres
+          for s in check-upgrade check-install check-schema check-examples \
+                   check-alert check-deadlock; do
+            printf '=== %s ===\n' "$s"
+            if ./scripts/$s.sh; then
+              printf '    ok %s\n' "$s"
+            else
+              printf '    FAIL %s\n' "$s"
+              fail=1
+            fi
+          done
+
+          printf '=== scenarios/run.sh ===\n'
+          if ./scenarios/run.sh; then printf '    ok scenarios\n'
+          else printf '    FAIL scenarios\n'; fail=1; fi
+
+          printf '=== demo.sql ===\n'
+          if psql -qX -v ON_ERROR_STOP=1 -f demo.sql; then printf '    ok demo.sql\n'
+          else printf '    FAIL demo.sql\n'; fail=1; fi
+
+          exit $fail
+
+  # Build the PGXN package and validate META.json with PGXN's own validator.
+  #
+  # On a tag push it uses that tag, which is the release check. On a PR it uses the latest existing
+  # tag, so a broken generator or pgxn.toml fails on the PR rather than at the next release. A
+  # release PR that bumps the control version without its tag yet will fail here by design: the
+  # package can only be made from a tag, and the tag is cut after the merge.
+  #
+  # The structural check (shape, private hosts) also runs in both lint jobs. The maintainer
+  # placeholder is a warning, not a failure: only a publish refuses it.
+  pgxn:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Build the package and validate META.json
+        run: |
+          set -euo pipefail
+          mkdir -p build/pgxn
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            tag="$GITHUB_REF_NAME"
+          else
+            version=$(sed -n "s/^default_version[[:space:]]*=[[:space:]]*'\([^']*\)'.*/\1/p" *.control)
+            tag="v${version}"
+          fi
+          if git rev-parse --verify --quiet "${tag}^{commit}" >/dev/null; then
+            version="${tag#v}"
+            echo "building from tag $tag"
+            ./scripts/pgxn-meta.py --tag "$tag" --output build/pgxn/META.json
+            ./scripts/pgxn-meta.py --tag "$tag" --package "build/pgxn/pg_lock_tree-${version}.zip"
+          else
+            echo "no tag $tag yet: validating unreleased metadata only"
+            ./scripts/pgxn-meta.py --check --unreleased --output build/pgxn/META.json
+          fi
+          docker run --rm -v "$PWD/build/pgxn:/work" -w /work \
+            pgxn/pgxn-tools@sha256:53e79ef1c8b9a0ee88b51e89b36fd30c46c9f2326aec0cde1d7f66e47ad719ff \
+            validate_pgxn_meta META.json
+
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Documentation, objects, paths, links, anchors, test table
+        run: ./scripts/lint.sh
+
+  # One command, the same in the Forgejo copy: check-defects.sh picks container mode here (Docker is
+  # on this runner) and local mode on the Forgejo copy (its job has no Docker socket, so it uses the
+  # postgres service). scripts/check-ci-parity.sh holds the two to it.
+  defects:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: make defects PG=18

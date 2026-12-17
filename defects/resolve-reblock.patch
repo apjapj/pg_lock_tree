@@ -1,0 +1,40 @@
+--- a/pg_lock_tree--1.5.3.sql
++++ b/pg_lock_tree--1.5.3.sql
+@@ -3063,13 +3063,14 @@
+   -- Measured by slowing pg_notify while a session that was already connected started waiting on the
+   -- same root. Now a root is reported cleared exactly when its row is deleted, and never otherwise.
+   FOR gone IN
+-    DELETE FROM @extschema@.lock_tree_alert a
+-     WHERE a.channel = lock_tree_notify_resolved.channel
+-       AND a.policy  = @extschema@.lock_tree_policy_key(min_blocked, min_depth, min_wait)
+-       AND NOT EXISTS (SELECT 1 FROM @extschema@.lock_tree t
+-                        WHERE t.root_pid = a.root_pid
+-                          AND coalesce(t.root_object, '') = a.root_object)
+-    RETURNING a.root_pid, a.root_object, a.application_name, a.max_blocked_at, a.notify_count
++    SELECT a.root_pid, a.root_object, a.application_name, a.max_blocked_at, a.notify_count
++    FROM @extschema@.lock_tree_alert a
++    LEFT JOIN @extschema@.lock_tree t
++      ON t.root_pid = a.root_pid
++     AND coalesce(t.root_object, '') = a.root_object
++    WHERE a.channel = lock_tree_notify_resolved.channel
++      AND a.policy  = @extschema@.lock_tree_policy_key(min_blocked, min_depth, min_wait)
++      AND t.root_pid IS NULL
+   LOOP
+     PERFORM pg_notify(lock_tree_notify_resolved.channel, json_build_object(
+       -- The same three contract keys as lock_tree_notify(), and for the same reasons.
+@@ -3098,6 +3099,15 @@
+     n := n + 1;
+   END LOOP;
+ 
++  -- Then forget it. Separate from the SELECT, so a root that comes back between the two is
++  -- reported cleared and its row is kept unless the second statement still sees it absent.
++  DELETE FROM @extschema@.lock_tree_alert a
++   WHERE a.channel = lock_tree_notify_resolved.channel
++     AND a.policy  = @extschema@.lock_tree_policy_key(min_blocked, min_depth, min_wait)
++     AND NOT EXISTS (SELECT 1 FROM @extschema@.lock_tree t
++                      WHERE t.root_pid = a.root_pid
++                        AND coalesce(t.root_object, '') = a.root_object);
++
+   RETURN n;
+ END
+ $fn$;

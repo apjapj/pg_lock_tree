@@ -1,0 +1,10 @@
+id=archive-find-samples
+class=output
+found=the review of 1.1.8, 2026-10-08
+fixed=1.1.9
+test=test/24_archive_find.sql
+detail=lock_tree_archive_find() returned a samples column hard-coded to 1::bigint, because the result
+       is already one row per sample instant, so the column had one distinct value across 100,000
+       rows. A column that cannot vary is a column a caller has to wonder about, and it was given no
+       meaning it could not have. 1.1.9 dropped it; the change is breaking, which is why the upgrade
+       drops and recreates the function. test/24 pins the OUT columns and fails when samples is back.

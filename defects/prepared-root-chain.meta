@@ -1,0 +1,12 @@
+id=prepared-root-chain
+class=modelling
+found=the coordinator's PostgreSQL 19.0 measurement with 1.5.2, 2026-12-16
+fixed=1.5.3
+test=test/30_prepared_chain.sql
+detail=A waiter behind a session that was itself waiting behind a prepared transaction was split
+       into a phantom root at the intermediate pid: the prepared-edge match required blocked_by to
+       be exactly {0}, and the recursive walk refused objectless session edges under a non-NULL
+       root_object. The view, text, wide, summary, roots, actions, history, notify and resolved all
+       read the split rows. A waiter blocked by a prepared transaction and another blocker also
+       lost the prepared root entirely. The view now matches 0 = ANY(blocked_by) and lets session
+       edges traverse under a prepared root while keeping prepared root objects apart.
