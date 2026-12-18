@@ -244,8 +244,6 @@ SELECT is(:old_deadlock_rows::int, 0,
 
 SELECT is(:kept_recent::int, 4, 'while the recent samples are left alone');
 
-SELECT * FROM finish();
-
 \set QUIET 1
 \o /dev/null
 TRUNCATE lock_tree_deadlock;
@@ -305,6 +303,8 @@ SELECT is((SELECT array_agg(application_name ORDER BY application_name)
 SELECT is((SELECT count(*) FROM lock_tree_deadlock_participants(
              interval '1 millisecond'))::int, 0,
           'a window matching no sample returns nothing rather than everything');
+
+SELECT * FROM finish();
 
 -- clean up the planted rows so the fixture does not leak into later files
 DELETE FROM lock_tree_history WHERE pid IN (100, 200, 300, 301);

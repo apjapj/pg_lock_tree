@@ -3,7 +3,7 @@
 [![CI](https://github.com/apjapj/pg_lock_tree/actions/workflows/test.yml/badge.svg)](https://github.com/apjapj/pg_lock_tree/actions/workflows/test.yml)
 [![Licence: PostgreSQL](https://img.shields.io/badge/licence-PostgreSQL-blue.svg)](LICENSE)
 
-Readable lock-wait trees for PostgreSQL 14 and later. 14 stays tested past its November 2026 end of life, including 1.5.2.
+Readable lock-wait trees for PostgreSQL 14 and later. 14 stays tested past its November 2026 end of life, including 1.5.3.
 
 When a database "hangs", it is usually one session at the front of a lock queue with everything
 else waiting politely behind it. This extension shows that queue as a tree, names the root
@@ -13,7 +13,7 @@ Pure SQL. No C, no background worker, no `shared_preload_libraries`, no restart.
 
 | | |
 |---|---|
-| Current release | **v1.5.2** (green on the PG 14 to 19.0 CI matrix) |
+| Current release | **v1.5.3** (green on the PG 14 to 19.0 CI matrix) |
 | Requires | PostgreSQL 14+, a superuser for `CREATE EXTENSION` |
 | Licence | PostgreSQL |
 

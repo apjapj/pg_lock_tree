@@ -4,7 +4,8 @@
 
 | Version | Supported | Why |
 |---|---|---|
-| 1.5.2 | **yes** | the current release; public-name cleanup, no SQL changes over 1.5.1 |
+| 1.5.3 | **yes** | the current release; fixes prepared-transaction root chains and the prepared-transaction suggestion |
+| 1.5.2 | yes, by updating | public-name cleanup, no SQL changes over 1.5.1 |
 | 1.5.1 | yes, by updating | replaces `lock_tree_history_size()` with one GROUP BY pass, no row type change |
 | 1.5.0 | yes, by updating | adds `lock_tree_backend(pid)`, a new read function only |
 | 1.4.0 | yes, by updating | adds `lock_tree_deadlock_cycle()`, a new read function only |

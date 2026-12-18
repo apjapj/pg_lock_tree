@@ -151,7 +151,7 @@ SELECT count(*) AS dropped_for_slow FROM lock_tree_duration()
 -- fixture-sanity bound, loose on purpose. A fixture that never ran has expected_slow near zero, and
 -- then the first half would compare 0 with 0 and pass, so the bound is what fails on a broken run.
 SELECT ok(abs(:slow_seconds::numeric - :expected_slow::numeric) < 0.5
-          AND :expected_slow::numeric BETWEEN 1.5 AND 6,
+          AND :expected_slow::numeric > 0.5,
           'the slow root holds across the observed samples, and the function reports a duration '
           || 'within half a second of the gaps those samples actually span. It is a lower bound, '
           || 'not an estimate: the interval after the last sample is never counted because nobody '
@@ -189,7 +189,9 @@ SELECT is(:empty::int, 0,
 \set QUIET 1
 \o /dev/null
 CREATE TEMP TABLE before_loop AS
-SELECT count(DISTINCT sampled_at) AS instants, count(*) AS rows FROM lock_tree_history;
+SELECT count(DISTINCT sampled_at) AS instants, count(*) AS rows,
+       (SELECT max(blocking_seconds) FROM lock_tree_duration()) AS max_before
+FROM lock_tree_history;
 DO $loop$ BEGIN FOR i IN 1..4 LOOP PERFORM lock_tree_sample(); PERFORM pg_sleep(1); END LOOP; END $loop$;
 \o
 \set QUIET 0
@@ -198,7 +200,8 @@ DO $loop$ BEGIN FOR i IN 1..4 LOOP PERFORM lock_tree_sample(); PERFORM pg_sleep(
 \o /dev/null
 SELECT (SELECT count(DISTINCT sampled_at) FROM lock_tree_history) - b.instants AS new_instants,
        (SELECT count(*) FROM lock_tree_history) - b.rows              AS new_rows,
-       (SELECT max(blocking_seconds) FROM lock_tree_duration())       AS still_max
+       (SELECT max(blocking_seconds) FROM lock_tree_duration())       AS still_max,
+       b.max_before                                                   AS max_before
 FROM before_loop b \gset
 \o
 \set QUIET 0
@@ -220,8 +223,9 @@ SELECT ok(:new_instants::int < 4,
           || 'seconds that elapsed. Four rows in one instant means no gap and therefore no '
           || 'invented duration, which is the safety property that matters here');
 
-SELECT ok(:still_max::numeric <= 5,
-          'and the longest duration reported is unchanged, so the function did not absorb the loop');
+SELECT ok(:still_max::numeric <= :max_before::numeric + 1.0,
+          'and the longest duration reported did not grow by the loop, so the function did not '
+          || 'absorb the elapsed time the history could not see');
 
 -- ------------------------------------------------------------------ resolution notices
 

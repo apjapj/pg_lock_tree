@@ -1,5 +1,5 @@
---- a/pg_lock_tree--1.5.2.sql
-+++ b/pg_lock_tree--1.5.2.sql
+--- a/pg_lock_tree--1.5.3.sql
++++ b/pg_lock_tree--1.5.3.sql
 @@ -730,15 +730,6 @@
  )
  LANGUAGE sql STABLE

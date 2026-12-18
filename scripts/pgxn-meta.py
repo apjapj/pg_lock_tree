@@ -183,7 +183,10 @@ def build_package(meta: dict, tag: str, out: Path) -> None:
                     rel = str(path.relative_to(tmpdir))
                     info = zipfile.ZipInfo(rel, date_time=date_time)
                     info.compress_type = zipfile.ZIP_DEFLATED
-                    info.external_attr = 0o644 << 16
+                    # Preserve the executable bit. A release archive whose scripts are all
+                    # 0644 cannot run ./scenarios/run.sh or the release/check scripts as the
+                    # documentation instructs. Keep the regular-file type bits as well.
+                    info.external_attr = (path.stat().st_mode & 0xFFFF) << 16
                     z.writestr(info, path.read_bytes())
     digest = hashlib.sha256(out.read_bytes()).hexdigest()
     print(f"package: {out}")

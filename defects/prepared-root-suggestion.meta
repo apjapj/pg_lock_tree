@@ -1,0 +1,8 @@
+id=prepared-root-suggestion
+class=text
+found=the coordinator's PostgreSQL 19.0 measurement with 1.5.2, 2026-12-16
+fixed=1.5.3
+test=test/30_prepared_chain.sql
+detail=lock_tree_roots() suggested ROLLBACK PREPARED '<gid'. with the closing > missing from the
+       placeholder, in the text added in 0.8. The test now asserts the complete
+       ROLLBACK PREPARED '<gid>'. suggestion.

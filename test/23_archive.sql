@@ -112,8 +112,8 @@ SELECT is(:any_registered::int, 0,
 
 -- Argument checks, before anything moves.
 SELECT throws_ok('CALL lock_tree_archive(NULL);',
-                 'P0001',
-                 'lock_tree_archive() needs older_than, got NULL');
+                 '22023',
+                 'lock_tree_archive() needs older_than >= 0, got NULL');
 
 SELECT throws_ok('CALL lock_tree_archive(interval ''1 day'', 0);',
                  'P0001',

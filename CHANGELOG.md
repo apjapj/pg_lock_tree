@@ -1,3 +1,77 @@
+## 1.5.3 (2026-12-16)
+
+Fixes two defects in prepared-transaction roots, both introduced in 0.8: a waiter behind a
+session that is itself waiting behind a prepared transaction was split into a phantom chain, and
+the prepared-transaction suggestion omitted the `>` from `'<gid>'`. No signature, returned column,
+returned row type, table or grant changes.
+
+**Retention argument guards.** `lock_tree_prune()`, `lock_tree_prune_batched()`,
+`lock_tree_archive()` and `lock_tree_prune_alerts()` now reject a NULL or negative `older_than`
+with SQLSTATE 22023 instead of silently pruning or moving rows (a negative interval made the
+cutoff a future time and could delete or archive rows with future timestamps).
+`lock_tree_archive_find()` rejects a negative `since` or `until`; zero and a NULL `until` remain
+valid. The read-only window functions keep accepting NULL, zero and negative windows as
+empty/future windows. This is a behaviour change for bad inputs only; valid calls are unchanged.
+
+### A waiter behind a waiter behind a prepared transaction was split off
+
+Reproduced on PostgreSQL 14.24, 18.6 and 19.0 with 1.5.2: one prepared transaction holds a table
+lock (`pay-991`), session A waits on `CREATE INDEX` (`pg_blocking_pids(A) = {0}`), and session B
+waits on `INSERT` behind A (`pg_blocking_pids(B) = {A}`). The view returned the prepared root at
+depth 0, A at depth 1 under pid 0, and B at depth 1 under **root pid A** with path `{A,B}`: B was
+split off under a root that was itself waiting, and A had no depth-0 row. `lock_tree_text()` and
+`lock_tree_text_short()` drew A and B at equal indentation. `lock_tree_roots()` reported
+`blocked_sessions = 1, max_depth = 1` instead of 2 and 2, and `lock_tree_actions()` described the
+same undercount. `lock_tree_wide()` returned two roots, the second with NULL state/application and
+the name of a waiting session; `lock_tree_summary()` reported `max_depth = 1`; history sampled the
+split rows; `lock_tree_notify()` sent two onsets (one for the prepared root with 1 blocked and one
+for the phantom session root A), and `lock_tree_notify_resolved()` cleared both.
+
+The cause was in the view's traversal, not in aggregation. `prep_edge` only recognised a waiter
+whose `blocked_by` was exactly `{0}`, and the recursive `walk` under a prepared root (`root_object`
+non-NULL) accepted only edges carrying that same root object. Every session-to-session edge carries
+`object = NULL`, so the walk could not follow A → B under the prepared root. Because `walk` also
+seeds from every blocker to preserve deadlock cycles, A's seed formed a rootless chain A → B; the
+ranking kept A with the real prepared root but had nowhere else to put B, so B stayed under the
+seed A. When a waiter was blocked by a prepared transaction **and** another blocker,
+`blocked_by = {0, R}`, the exact-array condition dropped the prepared edge entirely, so the
+prepared root disappeared from the view entirely.
+
+The view now:
+
+- keeps a prepared edge whenever `0 = ANY(blocked_by)`, for both matched and fallback prepared
+  edges, so a prepared root that shares a waiter with a session remains visible;
+- lets the walk follow objectless session edges under a prepared root as well as a session root
+  (while still not crossing prepared root objects or attaching the unmatched prepared fallback to
+  a matched prepared root).
+
+`lock_tree`, `lock_tree_text()`, `lock_tree_text_short()`, `lock_tree_wide()`,
+`lock_tree_summary()`, `lock_tree_roots()`, `lock_tree_actions()`, `lock_tree_sample()` and its
+history, `lock_tree_notify()` and `lock_tree_notify_resolved()` are all fixed through the view.
+`lock_tree_command()` still returns no statement for a prepared root (correct: there is no backend
+to cancel or terminate). `lock_tree_root_holds()` and `lock_tree_deadlock_cycle()` were checked and
+are unchanged in shape. An ordinary session-root chain is unchanged.
+
+### The prepared-transaction suggestion had a malformed placeholder
+
+`lock_tree_roots()` told the operator to run
+`ROLLBACK PREPARED '<gid'.` - the closing `>` was missing. The string was correct through 0.7 and
+the regression arrived in 0.8 with the new suggestion text. It is now
+`ROLLBACK PREPARED '<gid>'.`, matching the docs and test/04. Also introduced in 0.8.
+
+### Tests and upgrade paths
+
+`test/30_prepared_chain.sql` adds **76 assertions**: the two-deep chain, a three-deep chain, two
+prepared roots with their own two-deep chains, a waiter behind both a prepared transaction and a
+session, an ordinary deadlock, and an ordinary session-root chain. On 1.5.2 it fails 47 of 76
+assertions on 14, 18 and 19.0; the ordinary-session and deadlock controls pass. The full suite is
+now 718 assertions (was 642).
+
+Upgrade paths from 1.5.2 and from 1.4.0 are tested: the 1.5.2 → 1.5.3 script replaces the view
+and `lock_tree_roots()` with `CREATE OR REPLACE` so OIDs, grants and comments survive, and
+`1.4.0` follows its existing path through 1.5.0, 1.5.1 and 1.5.2. `defects/` patches are retargeted
+at 1.5.3. No released SQL file is edited.
+
 ## 1.5.2 (2026-12-02)
 
 PGXN packaging and public-name cleanup release. No SQL changes over 1.5.1: the 1.5.2 release
