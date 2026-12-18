@@ -1,0 +1,36 @@
+--- a/pg_lock_tree--1.5.3.sql
++++ b/pg_lock_tree--1.5.3.sql
+@@ -567,9 +567,7 @@
+     AND p.objsubid    IS NOT DISTINCT FROM  w.objsubid
+     AND p.virtualxid  IS NOT DISTINCT FROM  w.virtualxid
+     AND p.transactionid IS NOT DISTINCT FROM w.transactionid
+-  -- 0 can be one of several blockers: a waiter blocked by a prepared transaction and a session
+-  -- still has to get its prepared edge, or the prepared root disappears from the tree.
+-  WHERE 0 = ANY(a.blocked_by)
++  WHERE a.blocked_by = ARRAY[0]::int[]
+ ),
+ edge AS (                       -- one row per (blocked, blocker) pair, with the object if any
+   -- A session blocker. The object is NULL because root_pid already identifies it.
+@@ -606,7 +604,7 @@
+   -- worse failure than being reported with a root nobody can tell apart.
+   SELECT a.pid, 0, NULL::text
+   FROM act a
+-  WHERE 0 = ANY(a.blocked_by)
++  WHERE a.blocked_by = ARRAY[0]::int[]
+     AND NOT EXISTS (SELECT 1 FROM prep_edge pe WHERE pe.blocked = a.pid)
+ ),
+ seed AS (                       -- every blocker can head a chain...
+@@ -642,11 +640,8 @@
+   -- is itself waiting behind a prepared transaction. The unmatched prepared edge has blocker 0 and
+   -- is only followed from the unidentified prepared root with a NULL object, never from a matched
+   -- prepared root.
+-  WHERE ((e.object IS NULL
+-          AND (w.root_object IS NULL OR w.pid <> 0))
+-      OR (e.object IS NOT NULL
+-          AND w.root_object IS NOT NULL
+-          AND e.object = w.root_object))
++  WHERE ((w.root_object IS NULL     AND e.object IS NULL)
++      OR (w.root_object IS NOT NULL AND e.object = w.root_object))
+     AND e.blocked <> ALL (w.path)          -- guard against transient wait-for cycles
+ ),
+ ranked AS (                    -- rank the chains each session appears in

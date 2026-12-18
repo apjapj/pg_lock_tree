@@ -48,6 +48,7 @@ CREATE ROLE lt_grants_both IN ROLE pg_read_all_stats;
 GRANT USAGE ON SCHEMA public TO lt_grants_none, lt_grants_pgmon, lt_grants_select, lt_grants_both;
 GRANT SELECT ON lock_tree TO lt_grants_select, lt_grants_both;
 GRANT SELECT ON lock_tree_history TO lt_grants_both;
+GRANT SELECT ON lock_tree_replay_samples TO lt_grants_both;
 
 -- One superuser blocker and one superuser waiter, so "other sessions" is a real other session and
 -- not the role's own backend.
@@ -69,7 +70,7 @@ $wait$;
 \o
 \set QUIET 0
 
-SELECT plan(13);
+SELECT plan(15);
 
 SELECT is((SELECT count(*)::int FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid
             WHERE r.rolname = 'pg_monitor'
@@ -82,6 +83,9 @@ SELECT throws_ok($$ SELECT count(*) FROM lock_tree $$, '42501', 'permission deni
                  'no grants: the view is denied');
 SELECT throws_ok($$ SELECT * FROM lock_tree_roots() $$, '42501', 'permission denied for view lock_tree',
                  'no grants: lock_tree_roots() is denied too, although the function is PUBLIC');
+SELECT throws_ok($$ SELECT count(*) FROM lock_tree_replay_samples $$, '42501',
+                 'permission denied for view lock_tree_replay_samples',
+                 'no grants: lock_tree_replay_samples is denied; the view needs its own SELECT');
 RESET ROLE;
 
 SET ROLE lt_grants_pgmon;
@@ -102,6 +106,8 @@ SELECT cmp_ok((SELECT count(*)::int FROM lock_tree_text()), '>', 0,
               'both grants: the text rendering has the root');
 SELECT cmp_ok((SELECT count(*)::int FROM lock_tree_command()), '>', 0,
               'both grants: the command form has the root');
+SELECT lives_ok($$ SELECT count(*) FROM lock_tree_replay_samples $$,
+                'with SELECT on the view, lock_tree_replay_samples runs');
 SELECT throws_ok($$ SELECT lock_tree_sample() $$, '42501',
                  'permission denied for function lock_tree_sample',
                  'the sample is not PUBLIC: it needs its own EXECUTE');

@@ -8,9 +8,10 @@ creates, the stability statement, and the NOTIFY payload keys.
 
 > **Monitoring roles.** Seven of the functions below read `lock_tree_history` and are
 > `SECURITY INVOKER`, so they need `GRANT SELECT ON lock_tree_history` on top of the two grants in
-> [INSTALL.md](../INSTALL.md#grants). `lock_tree_replay_samples` is a view and works without it, because
-> a view runs with the definer's rights. That inconsistency is stated rather than fixed, and the
-> reasons are in INSTALL.md.
+> [INSTALL.md](../INSTALL.md#grants). `lock_tree_replay_samples` is a view and also needs
+> `GRANT SELECT ON lock_tree_replay_samples`: a view's own `SELECT` privilege is checked before its
+> body runs with the definer's rights. Without that grant it fails with `permission denied for view
+> lock_tree_replay_samples`.
 
 | Object | Use |
 |---|---|
@@ -48,7 +49,7 @@ creates, the stability statement, and the NOTIFY payload keys.
 | `lock_tree_history_statements(since interval DEFAULT '7 days')` | Per-query blocking from the sampled history as **session-samples**: one unit per blocked session per sample. Answers "which statement blocks the most sessions", which is the right question when the shape of the damage matters more than its cost. Does not move with the sample rate in units of time, because it is not a time; see the next row. |
 | `lock_tree_duration(since interval DEFAULT '7 days')` | Per-query blocking **TIME** from the sampled history, worst first: for each root query id, the elapsed time during which it was holding the queue up, with the peak and total sessions it blocked and the longest single wait it caused. Does not move with the sample rate, which is the whole difference. A gap counts only where the query was the root at both ends, and the interval after the last sample is never counted, so it is a lower bound rather than an estimate. |
 | `lock_tree_duration_by_application(since interval DEFAULT '7 days')` | The same **TIME**, keyed on `application_name` instead of the statement, with the statements it was root for. Not the same figure and not a re-grouping: see [Which application is costing the most](incident.md#which-application-is-costing-the-most). An empty `application_name` is reported as its own row, because a blocker that never set one is a finding. |
-| `lock_tree_replay_samples` (view) | One row per sample in the history: when it was taken, how many roots were blocking, how many sessions behind them, how deep, the longest wait, and the applications and query ids at the head. The history holds one row per *session*, so this is how you find out which moments you can ask for. |
+| `lock_tree_replay_samples` (view) | One row per sample in the history: when it was taken, how many roots were blocking, how many sessions behind them, how deep, the longest wait, and the applications and query ids at the head. The history holds one row per *session*, so this is how you find out which moments you can ask for. Needs `SELECT` on the view itself; `SELECT` on `lock_tree_history` alone is not enough. |
 | `lock_tree_replay(as_of timestamptz DEFAULT NULL)` | The lock tree as it was at a past sample, from the history. Takes a target and uses the sample **nearest** it, reporting which one in `sampled_at`. `NULL` means the most recent. |
 | `lock_tree_replay_text(as_of timestamptz DEFAULT NULL, query_width int DEFAULT 60)` | The same, indented, in `lock_tree_text()`'s layout. For reading about an incident at 4pm rather than during it. |
 | `lock_tree_sampling_advice(since interval DEFAULT '7 days')` | A suggested interval for the sample cron entry, sized on the **widest queue in the window** rather than on the queue at this instant, with the reasoning and both inputs returned. |

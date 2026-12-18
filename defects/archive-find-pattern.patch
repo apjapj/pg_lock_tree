@@ -1,5 +1,5 @@
---- a/pg_lock_tree--1.5.2.sql
-+++ b/pg_lock_tree--1.5.2.sql
+--- a/pg_lock_tree--1.5.3.sql
++++ b/pg_lock_tree--1.5.3.sql
 @@ -2995,21 +2995,7 @@
      WHERE a.sampled_at >= statement_timestamp() - since
        AND a.sampled_at < coalesce(statement_timestamp() - until, statement_timestamp())

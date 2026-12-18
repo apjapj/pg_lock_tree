@@ -21,7 +21,7 @@ Everything needed to get `pg_lock_tree` running, move it between versions, and u
 | | |
 |---|---|
 | PostgreSQL | **14 or later.** Every version needs `pg_locks.waitstart`, added in 14. Tested on 14, 15, 16, 17, 18 and 19.0. On 13 and earlier the extension refuses to install, and says why in the error. |
-| PostgreSQL 14 | PostgreSQL 14 reached end of life on **12 November 2026**. 14 stays in the tested matrix for 1.5.2. The honest part: no further fixes for 14 will come from PostgreSQL upstream, so anything 14-specific that breaks later is unfixable by upgrading PostgreSQL and is this extension's problem. Keeping it tested costs one matrix entry and buys anyone still on it a working tool. |
+| PostgreSQL 14 | PostgreSQL 14 reached end of life on **12 November 2026**. 14 stays in the tested matrix for 1.5.3. The honest part: no further fixes for 14 will come from PostgreSQL upstream, so anything 14-specific that breaks later is unfixable by upgrading PostgreSQL and is this extension's problem. Keeping it tested costs one matrix entry and buys anyone still on it a working tool. |
 | Language | SQL only. No C, no compiler, no `shared_preload_libraries`, no restart. |
 | Superuser | **Required to `CREATE EXTENSION`.** The control file sets `trusted = false`, so PostgreSQL will not let an ordinary role install it. |
 | To run the tests, demo or scenarios | the `dblink` contrib module, plus superuser (they open sessions and terminate backends) |
@@ -38,10 +38,10 @@ the server.
 
 ## Where to get it
 
-The 1.5.2 release is on PGXN. Install it with the client:
+The 1.5.3 release is on PGXN. Install it with the client:
 
 ```bash
-pgxn install 'pg_lock_tree=1.5.2'
+pgxn install 'pg_lock_tree=1.5.3'
 ```
 
 Then create it in the database as a superuser:
@@ -62,14 +62,15 @@ ahead of the last tag:
 
 ```bash
 git tag --sort=v:refname    # every release, oldest first; CHANGELOG.md has what each one did
-git checkout v1.5.2         # or: git checkout main for whatever is newest
+git checkout v1.5.3         # or: git checkout main for whatever is newest
 ```
 
-The tag to check out is the current release, v1.5.2. With the 1.5.2 release, the tags on
-GitHub are v1.1.15, v1.1.16, v1.2.0, v1.2.1, v1.3.0, v1.4.0 and v1.5.2. The v0.* tags and
-v1.1.1 through v1.1.14, plus v1.5.0 and v1.5.1, exist only on the author's Forgejo, so
-`git checkout` for one of those will not resolve on a public clone. `main` always works and is
-at or ahead of the newest tag.
+The tag to check out is the current release, v1.5.3. With the 1.5.3 release, the tags on
+GitHub are v1.1.15, v1.1.16, v1.2.0, v1.2.1, v1.3.0, v1.4.0, v1.5.2 and v1.5.3. The v0.* tags,
+v1.1.1 through v1.1.13 and v1.5.1 exist only on the author's Forgejo, so `git checkout` for one of
+those will not resolve on a public clone. v1.1.14 and v1.5.0 were never tagged anywhere; their
+CHANGELOG sections and update scripts are the record. `main` always works and is at or ahead of the
+newest tag.
 
 ## Install
 
@@ -103,8 +104,8 @@ Check what it landed on before continuing:
 
 ```bash
 ls "$(pg_config --sharedir)"/extension/pg_lock_tree*
-# pg_lock_tree--1.0.0.sql ... pg_lock_tree--1.5.2.sql      one full script per release from 1.0.0
-# pg_lock_tree--1.0.0--1.0.1.sql ... --1.5.1--1.5.2.sql   the update path from each release to the next
+# pg_lock_tree--1.0.0.sql ... pg_lock_tree--1.5.3.sql      one full script per release from 1.0.0
+# pg_lock_tree--1.0.0--1.0.1.sql ... --1.5.2--1.5.3.sql   the update path from each release to the next
 # pg_lock_tree--1.1.8--1.1.10.sql                          a direct path past 1.1.9's faulty check
 # pg_lock_tree--1.1.10--1.1.12.sql                         a direct path past 1.1.11's lost grants
 # pg_lock_tree.control
@@ -210,6 +211,8 @@ PostgreSQL 14 and 18:
 | `pg_monitor` only | no | yes, through `pg_monitor` | still nothing: the view's own `SELECT` is checked before the row visibility |
 | Monitoring, `SELECT` only | yes | no | the call runs, but it shows no other session, so there is no tree to read |
 | Monitoring, both grants | yes | yes | the tree, the text and the command |
+| No grant on `lock_tree_replay_samples` | yes, on `lock_tree` | either | `permission denied for view lock_tree_replay_samples` |
+| `SELECT` on `lock_tree_replay_samples` | yes | either | the sample list, with application names and query ids |
 | A scheduler running `lock_tree_sample()` | either | either | nothing without its own `EXECUTE`: the function is revoked from `PUBLIC` |
 
 A superuser needs none of this. The first two rows are the ones people get wrong: `pg_monitor`
@@ -222,6 +225,7 @@ sounds like enough and is not.
   ```sql
   GRANT SELECT ON lock_tree_history TO monitoring;   -- the two history tables
   GRANT SELECT ON lock_tree_deadlock TO monitoring;
+  GRANT SELECT ON lock_tree_replay_samples TO monitoring;  -- the view's own SELECT
   ```
 
   The seven, so you can tell whether you need it rather than discovering it one error at a time:
@@ -246,11 +250,13 @@ sounds like enough and is not.
   text is not something `monitoring` may see, the answer is not to grant it and not to deny it, but to
   leave `lock_tree_sample()` unscheduled so that there is no history to read.
 
-  **One inconsistency, stated rather than fixed.** `lock_tree_replay_samples` is a *view* over the
-  same table, and a view runs with the **definer's** rights in PostgreSQL, so `monitoring` can read it
-  with no grant at all. It exposes the shape of each sample and the application names and query ids at
-  the head. It does **not** expose query text, which is the part worth protecting. This is not changed
-  here, because `security_invoker` on a view needs PostgreSQL 15 and this extension supports 14.
+  **`lock_tree_replay_samples` also needs `SELECT`.** It is a *view* over `lock_tree_history`, and a
+  view's own `SELECT` privilege is checked before its body runs; the body then reads the underlying
+  table with the definer's rights. Without `GRANT SELECT ON lock_tree_replay_samples TO monitoring`
+  the role gets `ERROR: permission denied for view lock_tree_replay_samples`. The view exposes the
+  shape of each sample and the application names and query ids at the head. It does **not** expose
+  query text, which is the part worth protecting. It is not marked `security_invoker` because that
+  needs PostgreSQL 15 and this extension supports 14, but its ACL still has to grant `SELECT`.
 
   Everything else is executable by `PUBLIC` by default, including `lock_tree_roots()`,
   `lock_tree_text()`, `lock_tree_text_short()`, `lock_tree_actions()`, `lock_tree_command()`,
@@ -435,7 +441,7 @@ git pull && sudo make install
 
 ```sql
 ALTER EXTENSION pg_lock_tree UPDATE;              -- to the default version
-ALTER EXTENSION pg_lock_tree UPDATE TO '1.5.2';  -- or name it explicitly
+ALTER EXTENSION pg_lock_tree UPDATE TO '1.5.3';  -- or name it explicitly
 ```
 
 Repeat per database.

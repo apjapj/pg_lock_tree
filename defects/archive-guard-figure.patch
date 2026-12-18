@@ -1,5 +1,5 @@
---- a/pg_lock_tree--1.5.2.sql
-+++ b/pg_lock_tree--1.5.2.sql
+--- a/pg_lock_tree--1.5.3.sql
++++ b/pg_lock_tree--1.5.3.sql
 @@ -3076,7 +3076,7 @@
  BEGIN
    IF since IS NULL THEN

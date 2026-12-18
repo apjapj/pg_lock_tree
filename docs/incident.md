@@ -294,6 +294,11 @@ incident, so the comparison is measured rather than remembered.
 - **Several blockers.** A waiter can be blocked by a lock holder *and* by requests queued ahead of
   it. `blocked_by` lists all of them, and the tree places the session on its deepest chain, so
   the queue order reads top to bottom.
+- **A prepared root can hold a chain.** A session waiting behind the prepared transaction and
+  another waiting behind that session stay under the prepared root, with the prepared root's
+  `root_object` at every depth. A waiter blocked by both a prepared transaction and a session is
+  placed on its deepest chain and keeps both pids in `blocked_by`; the prepared root no longer
+  disappears when it shares a waiter with a session.
 - **Prepared transactions** appear as a root with pid `0` and the state
   `prepared transaction (see pg_prepared_xacts)`. This is the case a relation-based query cannot
   see at all, because a prepared transaction has no backend and no `pg_locks.pid`.

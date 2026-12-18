@@ -1,0 +1,11 @@
+--- a/pg_lock_tree--1.5.3.sql
++++ b/pg_lock_tree--1.5.3.sql
+@@ -783,7 +783,7 @@
+              THEN 'Prepared transaction holding '
+                   || coalesce(r.root_object, 'an unidentified object')
+                   || ': it has no backend, so cancelling or terminating it does nothing. Run '
+-                  || 'SELECT gid FROM pg_prepared_xacts, then ROLLBACK PREPARED ''<gid>''.'
++                  || 'SELECT gid FROM pg_prepared_xacts, then ROLLBACK PREPARED ''<gid''.'
+            -- Never hand the operator a command that kills the session they are typing in.
+            WHEN r.pid = pg_backend_pid()
+              THEN 'This is your own session, so there is nothing to terminate. Re-run from '

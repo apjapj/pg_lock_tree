@@ -1,5 +1,5 @@
---- a/pg_lock_tree--1.5.2.sql
-+++ b/pg_lock_tree--1.5.2.sql
+--- a/pg_lock_tree--1.5.3.sql
++++ b/pg_lock_tree--1.5.3.sql
 @@ -3433,16 +3433,6 @@
        ON w.sampled_at = r.sampled_at
       AND w.root_pid  = r.root_pid
