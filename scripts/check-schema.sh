@@ -206,6 +206,7 @@ CALLS=(
   "SELECT count(*) FROM $SCHEMA.lock_tree_summary()"
   "SELECT count(*) FROM $SCHEMA.lock_tree_actions()"
   "SELECT count(*) FROM $SCHEMA.lock_tree_command()"
+  "SELECT count(*) FROM $SCHEMA.lock_tree_wait_totals()"
   "SELECT count(*) FROM $SCHEMA.lock_tree_statements()"
   "SELECT count(*) FROM $SCHEMA.lock_tree_incidents()"
   "SELECT count(*) FROM $SCHEMA.lock_tree_replay()"

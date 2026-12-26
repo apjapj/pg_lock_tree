@@ -1,3 +1,20 @@
+# pg_lock_tree changelog
+
+## 1.6.0 (2026-12-26)
+
+`lock_tree_wait_totals()` exposes PostgreSQL 19's `pg_stat_lock` totals: one row per lock type with
+`waits`, `wait_time_ms`, `fastpath_exceeded` and `stats_reset`, cumulative cluster-wide since reset
+and counting only waits longer than `deadlock_timeout` that ended by acquiring the lock. On
+PostgreSQL 14 to 18 it returns no rows and a `NOTICE`; the dynamic query is never planned or run
+there. Optional and additive: one function and its comment, with the 1.5.3 -> 1.6.0 update path; no
+existing object, column, signature or grant changes. See `docs/wait-totals.md` and `test/33`.
+
+**PGXN listing.** The PGXN page now lists only reader documentation. Test, CI, script, defect and
+generated example files stay in the archive but are marked `no_index`; the GitHub issue and pull
+request templates, the release route and the 1.5.3 close-out audit no longer ship in the PGXN
+archive. The distribution also states its release status and topic tags, and `scripts/release.sh`
+fails if noise returns to the documentation list or the git identity is not the maintainer address.
+
 ## 1.5.3 (2026-12-16)
 
 Fixes two defects in prepared-transaction roots, both introduced in 0.8: a waiter behind a

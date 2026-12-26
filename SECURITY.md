@@ -4,7 +4,8 @@
 
 | Version | Supported | Why |
 |---|---|---|
-| 1.5.3 | **yes** | the current release; fixes prepared-transaction root chains and the prepared-transaction suggestion |
+| 1.6.0 | **yes** | the current release; adds `lock_tree_wait_totals()` over PostgreSQL 19's `pg_stat_lock` |
+| 1.5.3 | yes, by updating | fixes prepared-transaction root chains and the prepared-transaction suggestion |
 | 1.5.2 | yes, by updating | public-name cleanup, no SQL changes over 1.5.1 |
 | 1.5.1 | yes, by updating | replaces `lock_tree_history_size()` with one GROUP BY pass, no row type change |
 | 1.5.0 | yes, by updating | adds `lock_tree_backend(pid)`, a new read function only |
@@ -20,7 +21,7 @@ Fixes are made on `main` and released as a new version. Released tags are not ed
 
 **Do not open a public issue.** There are two ways to report privately, and either is fine.
 
-**By e-mail: linux.postgres+pg_lock_tree@gmail.com.** This works today, and it keeps working: the
+**By e-mail: security@slonik.vip.** This works today, and it keeps working: the
 address does not depend on anything about this repository.
 
 **By GitHub:** the **Report a vulnerability** button, on this repository's Security tab, under

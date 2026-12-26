@@ -21,7 +21,7 @@ Everything needed to get `pg_lock_tree` running, move it between versions, and u
 | | |
 |---|---|
 | PostgreSQL | **14 or later.** Every version needs `pg_locks.waitstart`, added in 14. Tested on 14, 15, 16, 17, 18 and 19.0. On 13 and earlier the extension refuses to install, and says why in the error. |
-| PostgreSQL 14 | PostgreSQL 14 reached end of life on **12 November 2026**. 14 stays in the tested matrix for 1.5.3. The honest part: no further fixes for 14 will come from PostgreSQL upstream, so anything 14-specific that breaks later is unfixable by upgrading PostgreSQL and is this extension's problem. Keeping it tested costs one matrix entry and buys anyone still on it a working tool. |
+| PostgreSQL 14 | PostgreSQL 14 reached end of life on **12 November 2026**. 14 stays in the tested matrix for 1.6.0. The honest part: no further fixes for 14 will come from PostgreSQL upstream, so anything 14-specific that breaks later is unfixable by upgrading PostgreSQL and is this extension's problem. Keeping it tested costs one matrix entry and buys anyone still on it a working tool. |
 | Language | SQL only. No C, no compiler, no `shared_preload_libraries`, no restart. |
 | Superuser | **Required to `CREATE EXTENSION`.** The control file sets `trusted = false`, so PostgreSQL will not let an ordinary role install it. |
 | To run the tests, demo or scenarios | the `dblink` contrib module, plus superuser (they open sessions and terminate backends) |
@@ -38,10 +38,10 @@ the server.
 
 ## Where to get it
 
-The 1.5.3 release is on PGXN. Install it with the client:
+The 1.6.0 release is on PGXN. Install it with the client:
 
 ```bash
-pgxn install 'pg_lock_tree=1.5.3'
+pgxn install 'pg_lock_tree=1.6.0'
 ```
 
 Then create it in the database as a superuser:
@@ -62,11 +62,11 @@ ahead of the last tag:
 
 ```bash
 git tag --sort=v:refname    # every release, oldest first; CHANGELOG.md has what each one did
-git checkout v1.5.3         # or: git checkout main for whatever is newest
+git checkout v1.6.0         # or: git checkout main for whatever is newest
 ```
 
-The tag to check out is the current release, v1.5.3. With the 1.5.3 release, the tags on
-GitHub are v1.1.15, v1.1.16, v1.2.0, v1.2.1, v1.3.0, v1.4.0, v1.5.2 and v1.5.3. The v0.* tags,
+The tag to check out is the current release, v1.6.0. With the 1.6.0 release, the tags on
+GitHub are v1.1.15, v1.1.16, v1.2.0, v1.2.1, v1.3.0, v1.4.0, v1.5.2, v1.5.3 and v1.6.0. The v0.* tags,
 v1.1.1 through v1.1.13 and v1.5.1 exist only on the author's Forgejo, so `git checkout` for one of
 those will not resolve on a public clone. v1.1.14 and v1.5.0 were never tagged anywhere; their
 CHANGELOG sections and update scripts are the record. `main` always works and is at or ahead of the
@@ -104,8 +104,8 @@ Check what it landed on before continuing:
 
 ```bash
 ls "$(pg_config --sharedir)"/extension/pg_lock_tree*
-# pg_lock_tree--1.0.0.sql ... pg_lock_tree--1.5.3.sql      one full script per release from 1.0.0
-# pg_lock_tree--1.0.0--1.0.1.sql ... --1.5.2--1.5.3.sql   the update path from each release to the next
+# pg_lock_tree--1.0.0.sql ... pg_lock_tree--1.6.0.sql      one full script per release from 1.0.0
+# pg_lock_tree--1.0.0--1.0.1.sql ... --1.5.3--1.6.0.sql   the update path from each release to the next
 # pg_lock_tree--1.1.8--1.1.10.sql                          a direct path past 1.1.9's faulty check
 # pg_lock_tree--1.1.10--1.1.12.sql                         a direct path past 1.1.11's lost grants
 # pg_lock_tree.control
@@ -441,7 +441,7 @@ git pull && sudo make install
 
 ```sql
 ALTER EXTENSION pg_lock_tree UPDATE;              -- to the default version
-ALTER EXTENSION pg_lock_tree UPDATE TO '1.5.3';  -- or name it explicitly
+ALTER EXTENSION pg_lock_tree UPDATE TO '1.6.0';  -- or name it explicitly
 ```
 
 Repeat per database.

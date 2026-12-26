@@ -13,7 +13,7 @@ Pure SQL. No C, no background worker, no `shared_preload_libraries`, no restart.
 
 | | |
 |---|---|
-| Current release | **v1.5.3** (green on the PG 14 to 19.0 CI matrix) |
+| Current release | **v1.6.0** (green on the PG 14 to 19.0 CI matrix) |
 | Requires | PostgreSQL 14+, a superuser for `CREATE EXTENSION` |
 | Licence | PostgreSQL |
 
@@ -260,6 +260,7 @@ most of it. "Where to go" above is the router; this is the map behind it.
 
 - **[docs/reference.md](docs/reference.md)**: every object, the stability statement, settings, NOTIFY payload keys
 - **[docs/design-notes.md](docs/design-notes.md)**: an index of every design argument and where it is made, plus the three that had no page to live on
+- **[docs/wait-totals.md](docs/wait-totals.md)**: PostgreSQL 19 cluster-wide cumulative lock waits and fast-path misses, with a rate from two readings
 - **[scenarios/](scenarios/)**: eight incidents, compared against the usual hand-written query
 - **[CHANGELOG.md](CHANGELOG.md)**: what changed in each release
 - **[CONTRIBUTING.md](CONTRIBUTING.md)**: make targets, the tests, the matrix, the release checklist

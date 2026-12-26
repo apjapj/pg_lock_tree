@@ -73,6 +73,19 @@ have_detect && say 'ok   detect-secrets' || say 'warn detect-secrets is not inst
 have validate_pgxn_meta && say 'ok   validate_pgxn_meta' || say 'warn validate_pgxn_meta is not installed; the official META validation will be skipped'
 have shellcheck && say 'ok   shellcheck' || say 'warn shellcheck is not installed'
 
+# The public commit and tag carry the identity of whoever runs this. Only the maintainer address
+# in pgxn.toml may appear in a public commit, so --prepare refuses any other user.email.
+maint_email=$(sed -n 's/^maintainer *= *"[^<]*<\([^>]*\)>".*/\1/p' "$src/pgxn.toml")
+id_email=$(git -C "$src" config user.email || true)
+[ -n "$maint_email" ] || { echo 'release: pgxn.toml has no maintainer address' >&2; exit 2; }
+if [ "$id_email" != "$maint_email" ]; then
+    if [ "$mode" = prepare ]; then
+        echo "release: git user.email is '$id_email', not the pgxn.toml maintainer address '$maint_email'; set it in this repository before preparing a public commit" >&2
+        exit 2
+    fi
+    say "WARNING: git user.email is '$id_email', not '$maint_email'; --prepare will refuse"
+fi
+
 if [ "$mode" = dry-run ]; then
     step "plan"
     say "1. make a temporary clone of $head"
@@ -81,7 +94,7 @@ if [ "$mode" = dry-run ]; then
     say "4. run scripts/check-internal-refs.sh, gitleaks and detect-secrets on the tree"
     say "5. run scripts/pgxn-meta.py --check --tag $tag"
     say "6. build $ext-$version.zip and validate META.json"
-    say "7. list and scan the archive contents"
+    say "7. list and scan the archive contents, and print the PGXN documentation list"
     say "8. print the artifact paths and the manual publishing checklist"
     say ""
     say "This is a dry run. Re-run with --prepare to write the temporary artifacts."
@@ -102,6 +115,20 @@ git clone --quiet --no-local "$src" "$clone"
 git -C "$clone" cat-file -e "$head^{commit}" || { echo "release: the clone does not contain $head" >&2; exit 1; }
 git -C "$clone" checkout --quiet --detach "$head"
 say "clone: $clone"
+
+if git -C "$clone" rev-parse --quiet --verify "refs/tags/$tag" >/dev/null 2>&1; then
+    inherited_commit=$(git -C "$clone" rev-parse --quiet --verify "refs/tags/$tag^{commit}" 2>/dev/null || true)
+    if [ -z "$inherited_commit" ]; then
+        echo "release: inherited tag $tag cannot be resolved to a commit; refusing to replace it in the temporary clone" >&2
+        exit 1
+    fi
+    if [ "$inherited_commit" != "$head" ]; then
+        echo "release: internal tag $tag points at $inherited_commit, not the commit being released ($head); refusing to replace it in the temporary clone" >&2
+        exit 1
+    fi
+    say "internal tag $tag present at $inherited_commit; packaging tag in the temporary clone replaces it"
+    git -C "$clone" tag -d "$tag" >/dev/null
+fi
 
 name=$(git -C "$src" config user.name || true)
 email=$(git -C "$src" config user.email || true)
@@ -199,6 +226,16 @@ if missing:
     raise SystemExit(1)
 print(f"ok   archive executable bits ({sum(1 for m in wanted.values() if m == '100755')} executable paths)")
 PY
+
+step "PGXN documentation list"
+# What the PGXN page will list: every markup file in the archive outside no_index. A test, CI or
+# generated file there, a missing first-line title, or a left-out file still in the zip fails.
+if ! ( cd "$worktree" && ./scripts/pgxn-meta.py --docs "$out/$ext-$version.zip" ) > "$out/pgxn-docs.txt"; then
+    cat "$out/pgxn-docs.txt"
+    echo 'release: the PGXN documentation list has problems (see above)' >&2
+    exit 1
+fi
+cat "$out/pgxn-docs.txt"
 
 step "artifacts"
 say "fresh commit: $fresh"
