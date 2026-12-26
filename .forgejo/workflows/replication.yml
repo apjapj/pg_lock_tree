@@ -1,0 +1,112 @@
+# replication.yml: run the physical-async (P1) topology in CI.
+#
+# The extension is installed on the entry server and replayed to a standby through a base backup.
+# The standby probe checks the functions and relations, and proves that the standby tree contains
+# none of the primary's sessions. A deliberately blocked pair on the primary is checked in the
+# primary's own tree after the topology run. No logical or slot topology applies.
+#
+# The host runners cover PG 14 and 18; the pg-test containers cover the rest of the CI majors.
+# REPLICATION_FORGE_URL, REPLICATION_TOPOLOGY_REPO, REPLICATION_TOPOLOGY_PATH,
+# REPLICATION_TOPOLOGY_REF and REPLICATION_DEFINITION_SHA256 are repository variables;
+# REPLICATION_READ_TOKEN is a repository secret. None is printed. The scenario and its fallback
+# pin are defaults in ci/replication-job.sh.
+name: replication
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: replication-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  replication-host-14:
+    name: replication (PG 14)
+    runs-on: ${{ vars.PG_RUNNER_LABEL_PG14 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Start PostgreSQL
+        run: pg-start
+      - name: Run physical-async on the standby
+        env:
+          REPLICATION_FORGE_URL: ${{ vars.REPLICATION_FORGE_URL }}
+          REPLICATION_TOPOLOGY_REPO: ${{ vars.REPLICATION_TOPOLOGY_REPO }}
+          REPLICATION_TOPOLOGY_PATH: ${{ vars.REPLICATION_TOPOLOGY_PATH }}
+          REPLICATION_TOPOLOGY_REF: ${{ vars.REPLICATION_TOPOLOGY_REF }}
+          REPLICATION_DEFINITION_SHA256: ${{ vars.REPLICATION_DEFINITION_SHA256 }}
+          REPLICATION_READ_TOKEN: ${{ secrets.REPLICATION_READ_TOKEN }}
+        run: ./ci/replication-job.sh host
+      - name: Show the record
+        if: always()
+        run: |
+          set -euo pipefail
+          for f in build/replication/*.json; do
+            [ -f "$f" ] || continue
+            echo "== $f"
+            cat "$f"
+          done
+
+  replication-host-18:
+    name: replication (PG 18)
+    runs-on: ${{ vars.PG_RUNNER_LABEL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Start PostgreSQL
+        run: pg-start
+      - name: Run physical-async on the standby
+        env:
+          REPLICATION_FORGE_URL: ${{ vars.REPLICATION_FORGE_URL }}
+          REPLICATION_TOPOLOGY_REPO: ${{ vars.REPLICATION_TOPOLOGY_REPO }}
+          REPLICATION_TOPOLOGY_PATH: ${{ vars.REPLICATION_TOPOLOGY_PATH }}
+          REPLICATION_TOPOLOGY_REF: ${{ vars.REPLICATION_TOPOLOGY_REF }}
+          REPLICATION_DEFINITION_SHA256: ${{ vars.REPLICATION_DEFINITION_SHA256 }}
+          REPLICATION_READ_TOKEN: ${{ secrets.REPLICATION_READ_TOKEN }}
+        run: ./ci/replication-job.sh host
+      - name: Show the record
+        if: always()
+        run: |
+          set -euo pipefail
+          for f in build/replication/*.json; do
+            [ -f "$f" ] || continue
+            echo "== $f"
+            cat "$f"
+          done
+
+  replication-container:
+    name: replication (PG ${{ matrix.pg }})
+    runs-on: ${{ vars.PG_RUNNER_LABEL }}
+    strategy:
+      fail-fast: false
+      matrix:
+        pg: ["15", "16", "17", "19.0"]
+    container:
+      image: ${{ vars.PG_TEST_REGISTRY }}/pg-test:${{ matrix.pg }}
+      options: --user root
+      env:
+        POSTGRES_HOST_AUTH_METHOD: trust
+    steps:
+      - name: Install checkout prerequisites
+        run: apt-get update && apt-get install -y git make nodejs curl python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Run physical-async on the standby
+        env:
+          REPLICATION_FORGE_URL: ${{ vars.REPLICATION_FORGE_URL }}
+          REPLICATION_TOPOLOGY_REPO: ${{ vars.REPLICATION_TOPOLOGY_REPO }}
+          REPLICATION_TOPOLOGY_PATH: ${{ vars.REPLICATION_TOPOLOGY_PATH }}
+          REPLICATION_TOPOLOGY_REF: ${{ vars.REPLICATION_TOPOLOGY_REF }}
+          REPLICATION_DEFINITION_SHA256: ${{ vars.REPLICATION_DEFINITION_SHA256 }}
+          REPLICATION_READ_TOKEN: ${{ secrets.REPLICATION_READ_TOKEN }}
+        run: ./ci/replication-job.sh container
+      - name: Show the record
+        if: always()
+        run: |
+          set -euo pipefail
+          for f in build/replication/*.json; do
+            [ -f "$f" ] || continue
+            echo "== $f"
+            cat "$f"
+          done

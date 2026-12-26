@@ -1,0 +1,11 @@
+id=archive-guard-figure
+class=message
+found=the correction of 1.1.9's figures, 2026-10-08
+fixed=1.1.10
+test=test/24_archive_find.sql
+detail=the lock_tree_archive_since_guard() message quoted a measured figure - 5,184,000 archived
+       rows, 241 ms against 319 ms - that was not a measurement of what it described: the two
+       windows read different numbers of rows, so the comparison did not support the claim the
+       message made. 1.1.10 removed the figure and says only that cost follows the rows the window
+       contains and that the window is never the difference between working and hanging. test/24
+       pins the exact message, so an unsupported figure turns it red.
