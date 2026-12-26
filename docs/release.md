@@ -25,6 +25,9 @@ Run it from a clean checkout of the release base.
 - `validate_pgxn_meta` from `PGXN::Meta::Validator`
 - the PGXN client for post-release tests
 - PostgreSQL 14 through 19 test images or servers for the archive matrix
+- `git config user.email` set to the maintainer address in `pgxn.toml` in the repository you
+  release from: `--prepare` refuses any other identity, because it becomes the public commit's
+  author
 
 Missing scanners produce a warning, not a silent pass. Install them before a real release.
 
@@ -63,6 +66,11 @@ The temporary directory holds:
 
 The temporary directory is kept on success and printed at the end. Remove it yourself after copying
 the artifacts. On failure the script removes its temporary directory.
+
+The release tag may already exist on the internal remote when `--prepare` runs. The script handles
+that inherited local tag only in the temporary clone, prints where it pointed, and replaces it with
+the packaging tag; if the inherited tag points anywhere other than the current HEAD, it stops with
+a clear error instead of overriding it.
 
 ### 4. Inspect what would become public
 
@@ -117,12 +125,15 @@ continue if the check differs.
 - [ ] Record every problem as a candidate for the next patch release.
 
 Post-release test template, one clean container per major version. The 19 entry uses the `19.0`
-image tag with apt major `19`; adjust the image/apt pair if the tag changes.
+image tag with apt major `19`; adjust the image/apt pair if the tag changes. Rebuild or pull the
+images first: an old local image plus a fresh `postgresql-server-dev-N` from apt upgrades the
+libraries past the running server, and the install then fails with an undefined symbol in
+`plpgsql.so`. Current minor-version images pass.
 
 ```bash
 EXT=pg_lock_tree
-VERSION=1.5.3
-TAG=v1.5.3
+VERSION=1.6.0
+TAG=v1.6.0
 SOURCE_DIR=/path/to/unpacked/archive   # the prepared archive tree
 for SPEC in 14:14 15:15 16:16 17:17 18:18 19.0:19; do
     IMAGE_TAG=${SPEC%%:*}

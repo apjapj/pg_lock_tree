@@ -1,5 +1,5 @@
---- a/pg_lock_tree--1.5.3.sql
-+++ b/pg_lock_tree--1.5.3.sql
+--- a/pg_lock_tree--1.6.0.sql
++++ b/pg_lock_tree--1.6.0.sql
 @@ -783,7 +783,7 @@
               THEN 'Prepared transaction holding '
                    || coalesce(r.root_object, 'an unidentified object')

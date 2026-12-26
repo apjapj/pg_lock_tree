@@ -37,6 +37,11 @@ step "no internal addresses or private repositories"
 step "the PGXN metadata"
 ./scripts/pgxn-meta.py --check >/dev/null
 
+# release.sh --prepare must tolerate the release tag already existing on the internal remote, but
+# only when it points at the commit being released.
+step "release.sh handles an inherited tag in the temporary clone"
+./scripts/check-release-tag-prepare.sh
+
 # Every vendored harness copy still matches the sha256 in its own header. The canonical is private,
 # so this is the in-repo half of the sync. Vendored from the internal harness; run with bash.
 step "the vendored harness matches its headers"

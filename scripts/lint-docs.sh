@@ -143,11 +143,25 @@ ver=$(sed -n "s/^default_version = '\(.*\)'/\1/p" pg_lock_tree.control)
   && ok "control default_version is $ver, and $latest is the newest release" \
   || bad "control says $ver but the newest release script is $latest"
 
+changelog_unreleased=0
+released_ver=$ver
 if [ -f CHANGELOG.md ]; then
+    first_heading=$(sed -n 's/^## //p' CHANGELOG.md | head -1)
+    [ "$first_heading" = "Unreleased" ] && changelog_unreleased=1
     top=$(sed -n 's/^## \([0-9][0-9.]*\).*/\1/p' CHANGELOG.md | head -1)
-    [ "$top" = "$ver" ] \
-      && ok "CHANGELOG's top entry is $top" \
-      || bad "CHANGELOG's top entry is $top, but the extension is $ver"
+    if [ "$changelog_unreleased" = 1 ]; then
+        if [ "$top" != "$ver" ] \
+           && [ "$(printf '%s\n%s\n' "$top" "$ver" | sort -V | tail -1)" = "$ver" ]; then
+            ok "CHANGELOG starts with Unreleased above $top, and control is $ver"
+            released_ver=$top
+        else
+            bad "CHANGELOG starts with Unreleased, so control $ver must be newer than its next entry $top"
+        fi
+    else
+        [ "$top" = "$ver" ] \
+          && ok "CHANGELOG's top entry is $top" \
+          || bad "CHANGELOG's top entry is $top, but the extension is $ver"
+    fi
 fi
 
 # The documents that name a current release. README used to be the only one checked, and only
@@ -174,10 +188,10 @@ for f in README.md INSTALL.md SECURITY.md; do
             # The phrase with no version beside it, e.g. "not yet tagged". The release-state step
             # below reads that wording; leaving it to that step keeps one failure for one fact.
             :
-        elif [ "$claimed" = "$ver" ]; then
+        elif [ "$claimed" = "$released_ver" ]; then
             ok "$f:$lineno names v$claimed as the current release"
         else
-            bad "$f:$lineno says v$claimed is the current release, but the extension is $ver"
+            bad "$f:$lineno says v$claimed is the current release, but the current release is $released_ver (control $ver)"
         fi
     done < <(grep -inE 'current release' "$f" || true)
 done
@@ -221,6 +235,8 @@ if [ "${tagcount:-0}" -eq 0 ]; then
     ok "no release tags in this checkout, so the control version's tag cannot be checked"
 elif grep -qx "v$ver" <<<"$taglist"; then
     ok "the control version $ver has its tag, v$ver"
+elif [ "$changelog_unreleased" = 1 ]; then
+    ok "control version $ver is unreleased under CHANGELOG's Unreleased heading, so no v$ver tag is expected yet"
 elif [ "${LINT_ALLOW_UNTAGGED_RELEASE:-0}" = "1" ]; then
     ok "control version $ver has no tag, which LINT_ALLOW_UNTAGGED_RELEASE=1 allows"
 else
@@ -1144,15 +1160,19 @@ step "every document still has the shape a reader needs"
 # below fail and name the file.
 
 # 1. Every document opens with its H1. A cut from the top, which is what happened, removes it first.
-#    CHANGELOG.md is the one exception and is checked for its own shape instead: it opens with the
-#    newest release heading, which the version checks above already pin to the control file.
+#    CHANGELOG.md is the one exception and is checked for its own shape instead: it opens with a
+#    title or with the newest release heading, which the version checks above already pin to the
+#    control file.
 for f in $DOCS_ALL; do
     [ -f "$f" ] || continue
     first=$(head -n 1 "$f")
     if [ "$f" = CHANGELOG.md ]; then
         case "$first" in
-            "## "[0-9]*) ok "$f opens with a release heading" ;;
-            *) bad "$f does not open with a release heading; its first line is: $first" ;;
+            "## "[0-9]*|"## Unreleased") ok "$f opens with a release or Unreleased heading" ;;
+            # PGXN shows the first line as the document's title, so a "# " title may come first;
+            # the first "## " heading is still pinned to the control file by the version checks.
+            "# "?*) ok "$f opens with its title, and its first release heading is checked above" ;;
+            *) bad "$f does not open with a release or Unreleased heading; its first line is: $first" ;;
         esac
         continue
     fi
@@ -1190,6 +1210,7 @@ declare -A FLOOR=(
     [docs/design-notes.md]=65 [docs/history.md]=510 [docs/incident.md]=250
     [docs/reference.md]=100 [docs/roadmap.md]=460 [docs/release.md]=120
     [docs/closeout-audit-2026-12-17.md]=140
+    [docs/wait-totals.md]=70
 )
 for f in $DOCS_ALL; do
     [ -f "$f" ] || continue
