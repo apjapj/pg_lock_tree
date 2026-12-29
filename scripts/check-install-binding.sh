@@ -70,8 +70,12 @@ ORDER BY 1"
 SRC=${SRC:-$(ls ${EXT}--*.sql | grep -v -- '--.*--' | sort -V | tail -1)}
 [ -f "$SRC" ] || cant "no install script found"
 newdb
+# The script's text reaches psql inside the generated SQL, as a dollar-quoted literal set with \gset,
+# not through a backtick `cat`: a backtick runs where psql runs, and in the GitHub job psql is
+# ci/psql, which runs the client inside the server's container, where this file does not exist.
+tag=lt_src
+while grep -qF "\$$tag\$" "$SRC"; do tag=${tag}_x; done
 GEN=$(cat <<'SQL'
-\set src `cat "$SRC"`
 -- conc(p, t): the concrete type for polymorphic type p when the element type is t
 WITH types(t) AS (VALUES ('text'::regtype), ('name'), ('varchar'), ('"char"'), ('int2'), ('int4'), ('int8'),
                     ('numeric'), ('float8'), ('oid'), ('interval'), ('timestamptz'), ('timestamp'),
@@ -156,7 +160,7 @@ SELECT format('CREATE FUNCTION lt_bind.%I(%s) RETURNS %s LANGUAGE sql AS %L;', p
 FROM fn_new
 SQL
 )
-GEN=${GEN/'"$SRC"'/$SRC}
+GEN=$(printf 'SELECT $%s$%s$%s$ AS src \\gset\n%s' "$tag" "$(cat "$SRC")" "$tag" "$GEN")
 PLANT=$("${PSQL[@]}" -d "$DB" <<<"$GEN") || cant "cannot list what the members bind to"
 nplant=$(printf '%s\n' "$PLANT" | grep -c . || true)
 [ "$nplant" -gt 0 ] || cant "nothing to plant"
