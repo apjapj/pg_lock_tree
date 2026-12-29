@@ -1,0 +1,8 @@
+id=roots-unpinned
+class=security
+found=the 1.7.0 search_path work, 2026-12-28
+fixed=1.7.0
+test=test/35_search_path.sql
+detail=lock_tree_roots() without its search_path pin, as every reader was before 1.7.0: an operator
+       or function with a catalog name, in a schema ahead of pg_catalog on the caller's path, runs
+       in its place. test/35 plants such look-alikes and calls every function with them in front.

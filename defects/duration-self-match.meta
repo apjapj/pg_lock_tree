@@ -1,0 +1,11 @@
+id=duration-self-match
+class=join
+found=the 0.15 investigation, 2026-10-05
+fixed=0.15
+test=test/19_index_usage.sql
+detail=lock_tree_duration() and lock_tree_duration_by_application() joined the history to itself on
+       root_pid without requiring w.depth > 0, so every root row matched ITSELF and count(w.pid)
+       counted the blocker among its own waiters: a root with two waiters reported
+       blocked_sessions_peak = 3. It survived because test/17 computed its expected peak with the
+       same self-matching join, so the test agreed with the bug. 0.15 requires w.depth > 0;
+       test/19 builds its expected peak from depth values directly.
