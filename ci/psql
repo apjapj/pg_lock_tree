@@ -24,7 +24,7 @@
 
 unset PGHOST PGPORT PGPASSWORD PGUSER PGDATABASE PGHOSTADDR PGPASSFILE
 
-container=${CI_CONTAINER:-pg-lock-tree-ci}
+container=${CI_CONTAINER:-pg-test-lock-tree-ci}
 tool=$(basename "$0")
 
 copy_in() {

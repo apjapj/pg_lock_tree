@@ -1,0 +1,10 @@
+--- a/pg_lock_tree--1.7.0.sql
++++ b/pg_lock_tree--1.7.0.sql
+@@ -767,7 +767,6 @@
+   suggested_action  text
+ )
+ LANGUAGE sql STABLE
+-SET search_path = pg_catalog, pg_temp
+ AS $$
+   -- The tree is read ONCE, through a MATERIALIZED CTE. This function joins the tree to itself, and
+   -- two direct references to lock_tree made PostgreSQL plan and run the view's whole CTE chain

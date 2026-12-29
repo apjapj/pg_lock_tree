@@ -62,7 +62,7 @@ SELECT plan(3);
 SELECT is((SELECT blocked_sessions FROM fw), 2::bigint,
           'one root, two waiters queued on two different tables');
 
-SELECT is((SELECT first_waiting_for FROM fw), 'AccessShareLock on lock_tree_fw_zz',
+SELECT is((SELECT first_waiting_for FROM fw), 'AccessShareLock on public.lock_tree_fw_zz',
           'first_waiting_for is what the LONGEST waiter wants, which here sorts last, '
           || 'so min() would have named the other table');
 

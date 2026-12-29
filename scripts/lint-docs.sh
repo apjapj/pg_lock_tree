@@ -1210,7 +1210,7 @@ declare -A FLOOR=(
     [docs/design-notes.md]=65 [docs/history.md]=510 [docs/incident.md]=250
     [docs/reference.md]=100 [docs/roadmap.md]=460 [docs/release.md]=120
     [docs/closeout-audit-2026-12-17.md]=140
-    [docs/wait-totals.md]=70
+    [docs/wait-totals.md]=70 [docs/family-reads.md]=98
 )
 for f in $DOCS_ALL; do
     [ -f "$f" ] || continue

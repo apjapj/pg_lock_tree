@@ -74,6 +74,11 @@ $fn$;
 -- lock_tree_notify_resolved() call pg_notify unqualified, so a capture session with this schema
 -- first records the payloads where pgTAP can read them.
 DROP SCHEMA IF EXISTS lt30_shadow CASCADE;
+-- Since 1.7.0 every function pins search_path = pg_catalog, pg_temp, so a schema ahead of pg_catalog
+-- no longer reaches the unqualified pg_notify call. The pin is lifted from the two notifying
+-- functions for the length of this file's capture and put back below; test/35 checks the pin itself.
+ALTER FUNCTION lock_tree_notify(text, integer, integer, interval) RESET search_path;
+ALTER FUNCTION lock_tree_notify_resolved(text, integer, integer, interval) RESET search_path;
 CREATE SCHEMA lt30_shadow;
 CREATE TABLE lt30_shadow.notifications (
   seq     bigserial PRIMARY KEY,
@@ -647,6 +652,10 @@ DO $disc$ BEGIN
   BEGIN PERFORM dblink_disconnect('lt30_cap'); EXCEPTION WHEN OTHERS THEN NULL; END;
 END $disc$;
 DROP SCHEMA lt30_shadow CASCADE;
+ALTER FUNCTION lock_tree_notify(text, integer, integer, interval)
+  SET search_path = pg_catalog, pg_temp;
+ALTER FUNCTION lock_tree_notify_resolved(text, integer, integer, interval)
+  SET search_path = pg_catalog, pg_temp;
 DROP FUNCTION public.lt30_wait_locks(int[], int);
 DROP FUNCTION public.lt30_wait_unblocked(int[]);
 \o

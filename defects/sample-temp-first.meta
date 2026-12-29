@@ -1,0 +1,10 @@
+id=sample-temp-first
+class=security
+found=the 1.7.0 search_path work, prompted by the release audit's FAM-2 item, 2026-12-28
+fixed=1.7.0
+test=test/35_search_path.sql
+detail=lock_tree_sample() is SECURITY DEFINER and pinned search_path to pg_catalog alone, from 0.4
+       to 1.6.0. Left out of the path, pg_temp is searched first for relations, so a temporary view
+       the caller created in place of a catalog view was read with the owner's rights, and any
+       function it called ran as the owner. test/35 has a role with only EXECUTE on the function
+       create such a view and requires the sample to ignore it.

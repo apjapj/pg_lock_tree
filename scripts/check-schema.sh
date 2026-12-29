@@ -97,15 +97,22 @@ n=$("${PSQL[@]}" -d "$SCRATCH" -c "SELECT count(*) FROM pg_depend d
       WHERE e.extname = '$EXT' AND n.nspname <> '$SCHEMA'")
 [ "$n" = 0 ] && ok "every relation it owns is a member of it" || bad "$n members outside $SCHEMA"
 
-# ------------------------------------------------------------------ the two pinned functions
+# ------------------------------------------------------------------ the search_path pin
 
-step "the two functions that pin search_path, which cannot see the schema at all"
+step "every function pins search_path, so none can see the schema by name"
 
-for f in lock_tree_sample lock_tree_redact; do
-  p=$("${PSQL[@]}" -d "$SCRATCH" -c "SELECT coalesce((proconfig @> ARRAY['search_path=pg_catalog']::text[])::int, 0)
-                                  FROM pg_proc WHERE proname = '$f'")
-  [ "$p" = 1 ] && ok "$f() pins search_path to pg_catalog" || bad "$f() does not pin search_path"
-done
+# Every function pins search_path to pg_catalog, pg_temp (1.7.0), or has a SQL-standard body, whose
+# names were resolved at CREATE EXTENSION. The two procedures commit, so they pin inside their bodies
+# and are checked by test/35_search_path.sql instead. pg_temp must be listed: left out, it is searched
+# first for relations, which is how lock_tree_sample() could be handed a caller's temporary view.
+unpinned=$("${PSQL[@]}" -d "$SCRATCH" -c "SELECT coalesce(string_agg(p.proname, ' ' ORDER BY p.proname), '')
+                                FROM pg_proc p
+                               WHERE p.proname LIKE 'lock\_tree\_%' AND p.prokind = 'f'
+                                 AND p.prosqlbody IS NULL
+                                 AND NOT coalesce(p.proconfig @> ARRAY['search_path=pg_catalog, pg_temp'], false)")
+nfn=$("${PSQL[@]}" -d "$SCRATCH" -c "SELECT count(*) FROM pg_proc WHERE proname LIKE 'lock\_tree\_%' AND prokind = 'f'")
+[ -z "$unpinned" ] && ok "all $nfn functions pin search_path to pg_catalog, pg_temp or have a SQL-standard body" \
+                   || bad "functions that follow the caller's search_path: $unpinned"
 
 # The bare-reference count, over every function in the schema. A negative check that passes on an empty
 # set is the easiest kind to get wrong, so the number of functions scanned is reported alongside it.
@@ -207,6 +214,8 @@ CALLS=(
   "SELECT count(*) FROM $SCHEMA.lock_tree_actions()"
   "SELECT count(*) FROM $SCHEMA.lock_tree_command()"
   "SELECT count(*) FROM $SCHEMA.lock_tree_wait_totals()"
+  "SELECT count(*) FROM $SCHEMA.lock_tree_relation_blockers('pg_catalog.pg_class')"
+  "SELECT count(*) FROM $SCHEMA.lock_tree_query_waits(now() - interval '1 day')"
   "SELECT count(*) FROM $SCHEMA.lock_tree_statements()"
   "SELECT count(*) FROM $SCHEMA.lock_tree_incidents()"
   "SELECT count(*) FROM $SCHEMA.lock_tree_replay()"

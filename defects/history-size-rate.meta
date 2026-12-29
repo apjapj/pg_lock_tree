@@ -1,0 +1,10 @@
+id=history-size-rate
+class=wrong-value
+found=a lab check of lock_tree_history_size() during the 1.7.0 family-reads work, 2026-12-28
+fixed=1.7.0
+test=test/34_family_reads.sql
+detail=bytes_per_day and days_to_1gb divided the table's total bytes by ONE observed sample
+       interval instead of by the time the history took to write, so they overstated the rate by
+       the number of samples in the table: one day sampled every minute (1,992 kB) read as 2,801 MB
+       a day and 0.4 days to a gigabyte. test/34 builds that day and requires bytes_per_day within
+       5% of the table's bytes.

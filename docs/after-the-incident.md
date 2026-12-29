@@ -82,7 +82,7 @@ Two things to know before you rely on it:
   every database without retroactively supplying the past.
 
 `waiting_for` reads back schema-qualified where the live view does not, because `lock_tree_sample()`
-runs with `search_path = pg_catalog` and `regclass` cannot resolve unqualified there. That is the
+runs with `search_path = pg_catalog, pg_temp` and `regclass` cannot resolve unqualified there. That is the
 better of the two renderings: the live one is path-dependent, and the history's says
 `public.ledger` in every row forever.
 

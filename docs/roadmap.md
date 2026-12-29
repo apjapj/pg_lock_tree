@@ -19,12 +19,12 @@ snapshot and an item disagree, the item wins.
 public are done. The one outward step still outstanding for this repository is the `v1.2.0` tag and its
 GitHub Release; pg_bloat_cause has the same step outstanding as `v0.4.0`.
 
-Marked **[Piotr]** where the step is outward-facing or cannot be taken back, and so needs his explicit
+Marked **[maintainer]** where the step is outward-facing or cannot be taken back, and so needs his explicit
 go; **[can do now]** where it is local, reversible, and can be reviewed before anything is pushed.
 
 **Before anything is visible**
 
-1. **[done, on main: Piotr chose to reword at HEAD and keep history] Internal names.**
+1. **[done, on main: the maintainer chose to reword at HEAD and keep history] Internal names.**
    gitleaks over GitHub's `main` finds no secrets. It did find infrastructure: the `.forgejo/`
    workflows named the runner host, its runner and pool label, and two private addresses' last
    octets in comments, and the Forgejo host's private address was in `ci/Dockerfile`,
@@ -32,7 +32,7 @@ go; **[can do now]** where it is local, reversible, and can be reviewed before a
    names stay because they are functional in `.forgejo/workflows/test.yml`: the `runs-on` pool label,
    which must match the label the self-hosted runner registered, and the registry address the
    test image is pulled from. Removing them needs a generic runner label and a registry host name in
-   the internal runner configuration, an infrastructure change for **[Piotr]**. History still
+   the internal runner configuration, an infrastructure change for **[maintainer]**. History still
    holds the old names.
 2. **[done, on main since 0c70e76, and green on GitHub] Secret scanning on GitHub.** It was written
    when `.github/workflows/` held only `test.yml` and the gitleaks history scan and detect-secrets ran
@@ -44,8 +44,8 @@ go; **[can do now]** where it is local, reversible, and can be reviewed before a
    differs from the SPDX template enough that GitHub reports NOASSERTION. Match the template so it is
    detected as `PostgreSQL`; check after the push that the sidebar says so.
 4. **[done, and confirmed 2026-10-19: SECURITY.md, an e-mail alias per repository plus GitHub's private vulnerability reporting, which is enabled on all four repositories] A security policy** at the repository root: how to report a vulnerability privately, and
-   which versions are supported (1.1.13; 1.1.11 is not installable). The contact is Piotr's choice.
-5. **[done in 1.1.14] README trim and badges.** The trim Piotr mentioned; a CI badge for the GitHub
+   which versions are supported (1.1.13; 1.1.11 is not installable). The contact is the maintainer's choice.
+5. **[done in 1.1.14] README trim and badges.** The trim the maintainer asked for; a CI badge for the GitHub
    workflow (which renders now that the repositories are public); the `make install` needs a superuser
    shell and server headers, and the "managed instances (RDS, Aurora) are untested" caveat
    (INSTALL.md section C), both stated in the README rather than only in INSTALL.md.
@@ -81,13 +81,13 @@ go; **[can do now]** where it is local, reversible, and can be reviewed before a
    the gate. bloat and runway run the Forgejo gate only today, which is a decision for those
    repositories rather than a reason to move this one. Its header said it had never run against
    github.com; that line is gone.
-8. **[done 2026-10-12, by Piotr] Release notes**, drafted from CHANGELOG.md's entry and published as
+8. **[done 2026-10-12, by the maintainer] Release notes**, drafted from CHANGELOG.md's entry and published as
    GitHub Releases for v1.1.15 and v1.1.16. The v1.1.15 notes say plainly that v1.1.11 cannot be
    `make install`ed and is kept as a tag for the record.
 
-**The outward steps, in this order, each [Piotr]**
+**The outward steps, in this order, each [maintainer]**
 
-9. **[done 2026-10-12, by Piotr] Tags to GitHub: `v1.1.15` and `v1.1.16`, and nothing else.** The
+9. **[done 2026-10-12, by the maintainer] Tags to GitHub: `v1.1.15` and `v1.1.16`, and nothing else.** The
    earlier proposal here was `v1.0.0` to `v1.1.13`; it is withdrawn. Every local tag points at a
    commit already reachable from `github/main`, checked rather than assumed. Pushing them uploads no
    history that is not already on GitHub, so a tag adds a name and nothing else. What the seventeen
@@ -103,15 +103,15 @@ go; **[can do now]** where it is local, reversible, and can be reviewed before a
    never tagged anywhere, Forgejo and the local clone included**; its CHANGELOG section and its
    scripts are the only record of it. `v1.1.13` does exist on Forgejo and in the local clone, even
    though it never went to GitHub.
-10. **[done 2026-10-12, by Piotr] The GitHub Release for each public tag**, from item 8's notes:
+10. **[done 2026-10-12, by the maintainer] The GitHub Release for each public tag**, from item 8's notes:
     v1.1.15 and v1.1.16 are both published; v1.1.16 is marked latest.
-11. **[done 2026-10-11, by Piotr, in all four repositories] Description and topics**, for example "Lock trees, blocking history and alerts for
+11. **[done 2026-10-11, by the maintainer, in all four repositories] Description and topics**, for example "Lock trees, blocking history and alerts for
     PostgreSQL, in pure SQL" and `postgresql`, `postgresql-extension`, `locking`, `monitoring`.
 
     **Unblocked 2026-10-12:** the token gained the permissions it was missing, descriptions and
     topics are set on all four and read back, and repository-settings `PATCH` now answers 200.
     This also unblocks item 13 and, once the repository is public, private vulnerability reporting.
-12. **[done: all four repositories are public] Visibility.** Flipping to public was Piotr's, in the
+12. **[done: all four repositories are public] Visibility.** Flipping to public was the maintainer's, in the
     GitHub settings. It is the step that cannot be taken back in practice: a public repository is
     cloned, forked and cached within hours.
 13. **[done: a ruleset "protect main" carries the lint, the pgtap matrix and the install-path jobs as
@@ -725,7 +725,8 @@ changelog has the detail and a test has the proof.
 - **Verifying every upgrade path** (1.0.0), with the column-position difference it cannot fix
   classified rather than ignored.
 - **The non-public schema install** (`test/22_schema_install.sql` and `make check-schema`), for the
-  one situation where an unqualified call to a sibling fails: both `search_path`-pinned functions.
+  one situation where an unqualified call to a sibling fails: a `search_path`-pinned function, which
+  since 1.7.0 is every function.
   The end-to-end half needs a second database, so it is a make target rather than part of the suite.
   **Both halves were blind until 1.1.8 found them.** Their comment strip had no `n` flag, so a bare
   dot matched a newline and `$` anchored at end of string: `lock_tree_duration()` was reduced from

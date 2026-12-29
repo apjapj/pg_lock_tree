@@ -573,6 +573,11 @@ SELECT is(lock_tree_policy_key(0, -1, interval '-1 second'), 'blocked>=off depth
 \o /dev/null
 TRUNCATE lock_tree_alert;
 DROP SCHEMA IF EXISTS lock_tree_al_shadow CASCADE;
+-- Since 1.7.0 every function pins search_path = pg_catalog, pg_temp, so a schema ahead of pg_catalog
+-- no longer reaches the unqualified pg_notify call. The pin is lifted from the two notifying
+-- functions for the length of this file's capture and put back below; test/35 checks the pin itself.
+ALTER FUNCTION lock_tree_notify(text, integer, integer, interval) RESET search_path;
+ALTER FUNCTION lock_tree_notify_resolved(text, integer, integer, interval) RESET search_path;
 CREATE SCHEMA lock_tree_al_shadow;
 CREATE TABLE lock_tree_al_shadow.notifications (
   seq     bigserial PRIMARY KEY,
@@ -728,6 +733,10 @@ SELECT ok((SELECT payload::jsonb ? 'previous_level'
 TRUNCATE lock_tree_alert;
 DROP TABLE IF EXISTS lock_tree_al_level;
 DROP SCHEMA IF EXISTS lock_tree_al_shadow CASCADE;
+ALTER FUNCTION lock_tree_notify(text, integer, integer, interval)
+  SET search_path = pg_catalog, pg_temp;
+ALTER FUNCTION lock_tree_notify_resolved(text, integer, integer, interval)
+  SET search_path = pg_catalog, pg_temp;
 \o
 \unset QUIET
 

@@ -1,6 +1,6 @@
---- a/pg_lock_tree--1.6.0.sql
-+++ b/pg_lock_tree--1.6.0.sql
-@@ -2995,21 +2995,7 @@
+--- a/pg_lock_tree--1.7.0.sql
++++ b/pg_lock_tree--1.7.0.sql
+@@ -3161,21 +3161,7 @@
      WHERE a.sampled_at >= statement_timestamp() - since
        AND a.sampled_at < coalesce(statement_timestamp() - until, statement_timestamp())
        -- NULL passes, so a caller who does not care about the lock tag does not have to name one.

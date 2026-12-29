@@ -25,6 +25,11 @@ CREATE TABLE lt32_t2 (id int);
 INSERT INTO lt32_t1 VALUES (1);
 INSERT INTO lt32_t2 VALUES (1);
 CREATE TABLE lt32_pids (name text PRIMARY KEY, pid int);
+-- Since 1.7.0 every function pins search_path = pg_catalog, pg_temp, so a schema ahead of pg_catalog
+-- no longer reaches the unqualified pg_notify call. The pin is lifted from the two notifying
+-- functions for the length of this file's capture and put back below; test/35 checks the pin itself.
+ALTER FUNCTION lock_tree_notify(text, integer, integer, interval) RESET search_path;
+ALTER FUNCTION lock_tree_notify_resolved(text, integer, integer, interval) RESET search_path;
 CREATE SCHEMA lt32_shadow;
 CREATE TABLE lt32_shadow.notifications (seq bigserial PRIMARY KEY, channel text, payload text);
 CREATE FUNCTION lt32_shadow.pg_notify(channel text, payload text)
@@ -116,6 +121,10 @@ DO $disc$ DECLARE c text; BEGIN
 END $disc$;
 DROP TABLE lt32_pids, lt32_t1, lt32_t2 CASCADE;
 DROP SCHEMA lt32_shadow CASCADE;
+ALTER FUNCTION lock_tree_notify(text, integer, integer, interval)
+  SET search_path = pg_catalog, pg_temp;
+ALTER FUNCTION lock_tree_notify_resolved(text, integer, integer, interval)
+  SET search_path = pg_catalog, pg_temp;
 TRUNCATE lock_tree_alert;
 \o
 \unset QUIET

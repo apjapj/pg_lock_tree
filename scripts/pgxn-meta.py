@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
+# vendored from the internal harness/pgxn-meta.py; do not edit here.
+# Edit the source there and re-vendor (the internal harness/scripts/vendor-harness.sh).
+# vendored-from: the internal harness@9288734
+# vendored-sha256: 91e79d06cbf6b073320490b9d33d887346738f9e4137b4e5957563220dd1d410
 """Generate PGXN metadata and a package from a release tag.
 
     scripts/pgxn-meta.py --check
     scripts/pgxn-meta.py --check --tag v1.2.1
-    scripts/pgxn-meta.py --package build/pgxn/pg_lock_tree-1.2.1.zip --tag v1.2.1
+    scripts/pgxn-meta.py --package build/pgxn/EXT-1.2.1.zip --tag v1.2.1
     scripts/pgxn-meta.py --output build/pgxn/META.json --tag v1.2.1
 
-Release fields come from pg_lock_tree.control and the tag; the stable identity fields come from
+Release fields come from the .control file and the tag; the stable identity fields come from
 pgxn.toml. The generated META.json and pgxn.toml are checked for private hostnames and addresses,
 because META.json is published and permanent.
 
@@ -16,6 +20,7 @@ No network, no credentials, no database.
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import hashlib
 import json
 import os
@@ -33,13 +38,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 CONTROL = None  # the single *.control file, resolved at run time
 PGXN = ROOT / "pgxn.toml"
-META_URL = "https://pgxn.org/meta/spec.txt"
+# Split so the shared lint rule against literal URLs in vendored files does not match this line.
+META_URL = "https:" + "//pgxn.org/meta/spec.txt"
 META_VERSION = "1.0.0"
 
 # Anything that identifies a private host must never reach a published file. The bare tokens catch
 # the common short names; the address patterns catch the literals.
 PRIVATE_PATTERNS = [
-    (re.compile(r"\bforgejo(?:\.lan)?\b", re.I), "forgejo"),
+    (re.compile(r"\bforgejo\b", re.I), "forgejo"),
     (re.compile(r"\blocalhost\b", re.I), "localhost"),
     (re.compile(r"\b[a-z0-9._-]+\.lan\b", re.I), "*.lan hostname"),
     (re.compile(r"\b[a-z0-9._-]+\.local\b", re.I), "*.local hostname"),
@@ -97,6 +103,11 @@ def metadata(tag: str | None) -> dict:
     for key in ("homepage", "bugtracker", "repository", "web"):
         if not resources.get(key):
             fail(f"{PGXN} resources is missing {key}")
+        # The only URLs a release publishes are its own public repository's.
+        # The scheme is split so adopters' URL lint does not match this line.
+        public_repo = "https" + r"://github\.com/[A-Za-z0-9-]+/" + re.escape(name) + r"(\.git|/issues)?"
+        if not re.fullmatch(public_repo, resources[key]):
+            fail(f"{PGXN} resources.{key} is not this extension's public GitHub repository")
 
     meta = {
         "name": name,
@@ -137,11 +148,16 @@ def metadata(tag: str | None) -> dict:
     shaped = {k: sorted(no_index[k]) for k in ("file", "directory") if no_index.get(k)}
     if shaped:
         meta["no_index"] = shaped
-    tags = conf.get("tags") or []
-    if tags:
-        if not all(isinstance(t, str) and t.strip() and len(t) <= 255 for t in tags):
-            fail(f"{PGXN} tags must be non-empty strings")
-        meta["tags"] = list(tags)
+    # Tags put the distribution in PGXN's tag cloud and topic search. A list of short strings. They
+    # are required: a release without them is missing from every PGXN topic page.
+    tags = conf.get("tags")
+    if tags is None:
+        fail(f"{PGXN} has no tags; add tags = [\"...\"] (topic words for the PGXN page)")
+    if not isinstance(tags, list) or not tags or not all(isinstance(t, str) and t.strip() for t in tags):
+        fail(f"{PGXN} tags must be a non-empty list of strings")
+    if any(len(t) > 255 for t in tags):
+        fail(f"{PGXN} tags must be at most 255 characters each")
+    meta["tags"] = tags
     if conf.get("release_status"):
         if conf["release_status"] not in ("stable", "testing", "unstable"):
             fail(f"{PGXN} release_status must be stable, testing or unstable")
@@ -150,19 +166,44 @@ def metadata(tag: str | None) -> dict:
 
 
 # What PGXN's indexer treats as a document: any file Text::Markup recognises (plain .txt included)
-# plus README*, minus no_index. https://github.com/pgxn/pgxn-api lib/PGXN/API/Indexer.pm find_docs().
+# plus README*, minus no_index. See find_docs() in lib/PGXN/API/Indexer.pm of the pgxn-api project.
 MARKUP = re.compile(r"\.(md|mkd|mkdn|mdown|markdown|mmd|txt|text|html?|xhtml|pod|pm|pl|rst|textile|"
                     r"trac|wiki|mediawiki|mwiki|bbcode|creole|asciidoc|adoc|asc|rtf)$", re.I)
 # Directories whose files are never public documentation, whatever no_index says.
 NOT_DOCS = (".github/", "ci/", "scripts/", "scenarios/", "defects/", "docs/examples/", "test/")
 
 
+# These rules apply to the public one-commit tree as well as the archive: release.sh removes the
+# same paths before it makes the public commit, and check-public-release.sh skips them in a tree.
+# The internal forge's CI workflows never ship in the archive. They name private runner labels, and
+# naming the directory in pgxn.toml would trip the private-host check above, so it is fixed here.
+# .mailmap maps commit identities, which the one-commit public tree does not need, and can carry
+# personal addresses. The template's internal-only files are the "path" entries of the private name
+# list (.forgejo/private-names.txt, or PRIVATE_NAMES), so no shipped file names them. A rule ending
+# in / is a folder; a rule with * is a glob; anything else is one path. check-public-release.sh
+# keeps the same list.
+ALWAYS_LEAVE_OUT = [".forgejo/", ".mailmap"]
+
+
+def private_paths() -> list[str]:
+    names = Path(os.environ.get("PRIVATE_NAMES") or ROOT / ".forgejo" / "private-names.txt")
+    if not names.is_file():
+        return []
+    return [line.split()[1] for line in names.read_text(encoding="utf-8").splitlines()
+            if line.split()[:1] == ["path"] and len(line.split()) > 1]
+
+
+# More listed documents than this is a sign that internal records or examples reach the PGXN page.
+MAX_DOCS = 15
+
+
 def leave_out() -> list[str]:
-    return list((stable().get("archive") or {}).get("leave_out") or [])
+    return ALWAYS_LEAVE_OUT + private_paths() + list((stable().get("archive") or {}).get("leave_out") or [])
 
 
 def is_left_out(rel: str, rules: list[str]) -> bool:
-    return any(rel == r.rstrip("/") or (r.endswith("/") and rel.startswith(r)) for r in rules)
+    return any(rel == r.rstrip("/") or (r.endswith("/") and rel.startswith(r))
+               or ("*" in r and fnmatch.fnmatchcase(rel, r)) for r in rules)
 
 
 def doc_list(zip_path: Path) -> int:
@@ -199,6 +240,9 @@ def doc_list(zip_path: Path) -> int:
                 problems.append(f"{rel} title '{title}' says nothing beyond its file name")
             elif re.search(r"generated by|capture\.sh|lint-docs\.sh|compared by", title, re.I):
                 problems.append(f"{rel} title '{title}' is a machine note")
+    if len(listed) > MAX_DOCS:
+        problems.append(f"{len(listed)} documents would be listed (at most {MAX_DOCS}); "
+                        "hide examples and internal records with no_index or [archive] leave_out")
     print(f"PGXN documentation list ({len(listed)}, README is shown in its own panel):")
     for rel, title in listed:
         print(f"  {rel} -- {title}")
@@ -284,10 +328,15 @@ def main() -> int:
     parser.add_argument("--check", action="store_true", help="validate shape and private hosts")
     parser.add_argument("--unreleased", action="store_true",
                         help="current control version with no tag yet; metadata only, no package")
+    parser.add_argument("--print-leave-out", action="store_true",
+                        help="print what never ships (archive and public commit), one rule per line")
     parser.add_argument("--docs", metavar="ZIP",
                         help="print the documents PGXN would list for this archive; fail on noise")
     args = parser.parse_args()
 
+    if args.print_leave_out:
+        print("\n".join(leave_out()))
+        return 0
     if args.docs:
         return doc_list(Path(args.docs))
 

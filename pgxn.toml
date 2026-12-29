@@ -29,4 +29,7 @@ leave_out = [
   ".github/pull_request_template.md",
   "docs/closeout-audit-2026-12-17.md",
   "docs/release.md",
+  "ci/replication.sh",
+  "ci/replication-job.sh",
+  "ci/replication-standby.sql",
 ]

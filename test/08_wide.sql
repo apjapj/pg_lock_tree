@@ -131,7 +131,7 @@ SELECT is((SELECT state FROM wide ORDER BY blocked_sessions DESC LIMIT 1), 'idle
           || 'if state were taken with max() over the whole chain');
 
 SELECT matches((SELECT first_waiting_for FROM wide ORDER BY blocked_sessions DESC LIMIT 1),
-               '^AccessShareLock on lock_tree_wd2?$',
+               '^AccessShareLock on public.lock_tree_wd2?$',
                'what the waiters are waiting for is carried through, so the mode and relation '
                || 'are readable without opening the tree');
 

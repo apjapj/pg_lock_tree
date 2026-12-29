@@ -1,0 +1,20 @@
+--- a/pg_lock_tree--1.7.0.sql
++++ b/pg_lock_tree--1.7.0.sql
+@@ -2872,7 +2872,7 @@
+          -- real rate (1,992 kB written in a day read as 2,801 MB a day, days_to_1gb 0.4 instead of
+          -- about 525). Measured on PostgreSQL 18; test/34_family_reads.sql pins the corrected rate.
+          CASE WHEN r.every IS NULL OR r.every <= interval '0' THEN NULL
+-              ELSE (sz.bytes::numeric / greatest(extract(epoch FROM r.hi - r.lo), 1)
++              ELSE (sz.bytes::numeric / greatest(extract(epoch FROM r.every), 1)
+                     * 86400)::bigint
+          END,
+          -- days until the table reaches a gigabyte, which is the number to put in a monitoring
+@@ -2880,7 +2880,7 @@
+          CASE WHEN r.every IS NULL OR r.every <= interval '0' THEN NULL
+               ELSE round((1073741824::numeric - sz.bytes)
+                          / greatest((sz.bytes::numeric
+-                                     / greatest(extract(epoch FROM r.hi - r.lo), 1) * 86400), 1), 1)
++                                     / greatest(extract(epoch FROM r.every), 1) * 86400), 1), 1)
+        END,
+          -- The archive's bytes, NOT folded into the ones above. Adding them into total_bytes was
+          -- rejected: that column is part of a rate projection built on the observed sample interval
