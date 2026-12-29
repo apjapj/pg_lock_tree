@@ -1,6 +1,6 @@
---- a/pg_lock_tree--1.6.0.sql
-+++ b/pg_lock_tree--1.6.0.sql
-@@ -3063,13 +3063,14 @@
+--- a/pg_lock_tree--1.7.0.sql
++++ b/pg_lock_tree--1.7.0.sql
+@@ -3460,13 +3460,14 @@
    -- Measured by slowing pg_notify while a session that was already connected started waiting on the
    -- same root. Now a root is reported cleared exactly when its row is deleted, and never otherwise.
    FOR gone IN
@@ -22,7 +22,7 @@
    LOOP
      PERFORM pg_notify(lock_tree_notify_resolved.channel, json_build_object(
        -- The same three contract keys as lock_tree_notify(), and for the same reasons.
-@@ -3098,6 +3099,15 @@
+@@ -3495,6 +3496,15 @@
      n := n + 1;
    END LOOP;
  

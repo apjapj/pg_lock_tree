@@ -40,7 +40,10 @@ fi
 # 5519 for the tag 19beta4, which is what the port means.
 num=${v%%.*}; num=${num//[^0-9]/}
 port=55$num
-container=pg-lock-tree-ci
+# A shared-host test name (pg-test-*), one per major so two majors can run side by side; ci/server.sh
+# and ci/psql read the same CI_CONTAINER, so all three agree on which container is this job's.
+export CI_CONTAINER=${CI_CONTAINER:-pg-test-lock-tree-ci-$num}
+container=$CI_CONTAINER
 fail=0
 step() { printf '\n== %s\n' "$1"; }
 

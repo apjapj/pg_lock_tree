@@ -4,16 +4,42 @@
 
 | Version | Supported | Why |
 |---|---|---|
-| 1.6.0 | **yes** | the current release; adds `lock_tree_wait_totals()` over PostgreSQL 19's `pg_stat_lock` |
-| 1.5.3 | yes, by updating | fixes prepared-transaction root chains and the prepared-transaction suggestion |
-| 1.5.2 | yes, by updating | public-name cleanup, no SQL changes over 1.5.1 |
-| 1.5.1 | yes, by updating | replaces `lock_tree_history_size()` with one GROUP BY pass, no row type change |
-| 1.5.0 | yes, by updating | adds `lock_tree_backend(pid)`, a new read function only |
-| 1.4.0 | yes, by updating | adds `lock_tree_deadlock_cycle()`, a new read function only |
-| 1.3.0 | yes, by updating | adds `lock_tree_root_holds()`, a new read function only |
-| 1.2.1 to 1.1.12 | yes, by updating | `ALTER EXTENSION pg_lock_tree UPDATE`; 1.2.1 changes only the `lock_tree_roots()` body and returns the same rows and columns as 1.2.0 |
-| 1.1.11 | **no** | cannot be installed with `make install`; updating *through* it removes `EXECUTE` grants on two functions (INSTALL.md says how to restore them) |
-| 1.1.10 and earlier | no | update to 1.3.0 |
+| 1.7.0 | **yes** | every function pins its `search_path`, and the scripts bind only to `pg_catalog`; the only version without the issues below |
+| every version before 1.7.0 | **no** | see below; update with `ALTER EXTENSION pg_lock_tree UPDATE` |
+
+**Every version before 1.7.0, from 0.4 on, when `lock_tree_sample()` was added: a role allowed to
+run `lock_tree_sample()` can run code with the rights of the extension's owner.** The function is
+`SECURITY DEFINER`, and its `search_path` named `pg_catalog` without `pg_temp`, which PostgreSQL then
+searches first for relations. From 1.0.1 that is the roles granted `EXECUTE` on it, such as the
+`monitoring` role INSTALL.md describes; in 0.4 to 1.0.0 `EXECUTE` was granted to `PUBLIC`, so it was
+any role that could connect. Fixed in 1.7.0, recorded as `defects/sample-temp-first`, and caught by
+`test/35_search_path.sql`. Until you can update, revoke the grant from every role but the owner and
+run the sampler as the owner:
+
+```sql
+REVOKE EXECUTE ON FUNCTION lock_tree_sample() FROM monitoring;
+```
+
+**Every version before 1.7.0: a role that can create objects in the schema pg_lock_tree is installed
+in can make a later reader of the `lock_tree` view run code with that reader's rights.** A view's
+query is bound to its operators and functions when the view is created, in the search_path of the
+role running `CREATE EXTENSION` or `ALTER EXTENSION UPDATE`, and that path starts with the
+extension's schema. A look-alike operator or function created there beforehand, fitting better than
+the catalog one, is bound into the view for good; whoever reads the view runs it, a superuser
+included. `lock_tree_replay_samples`, added in 0.14, has the same exposure. Fixed in 1.7.0: its scripts
+resolve every name in `pg_catalog` alone, and the update re-creates both views, which replaces a
+binding an earlier install picked up. `scripts/check-install-binding.sh` checks both installs and
+the update in CI. Until you can update, make sure no role you do not trust can create objects in
+that schema (on PostgreSQL 14, `REVOKE CREATE ON SCHEMA public FROM PUBLIC` if it is installed in
+`public`; 15 and later already work that way).
+
+The other functions of those versions run with the caller's rights and are not affected in the same
+way, but they follow the caller's `search_path` too, so a role that can create objects in a schema
+on another role's path could put a look-alike function or operator in front of the catalog one.
+1.7.0 pins all of them.
+
+1.1.11 also cannot be installed with `make install`, and updating *through* it removes `EXECUTE`
+grants on two functions (INSTALL.md says how to restore them).
 
 Fixes are made on `main` and released as a new version. Released tags are not edited.
 
@@ -45,8 +71,9 @@ issues that matter most are about privilege:
 - a role reading something its grants should hide, for example another user's query text without
   `pg_read_all_stats`;
 - `lock_tree_sample()`, the one `SECURITY DEFINER` function, usable to do more than insert its fixed
-  column list, to read unredacted query text, or to run code as its owner (its `search_path` is pinned
-  to `pg_catalog`, and so is that of `lock_tree_redact()`, which it calls);
+  column list, to read unredacted query text, or to run code as its owner (from 1.7.0 every
+  function's `search_path` is pinned to `pg_catalog, pg_temp`, `pg_temp` last on purpose);
+- any function following a caller's `search_path` to an object someone else put there;
 - a role able to page people, write history or change thresholds without the grant INSTALL.md says it
   needs;
 - an update script that changes or drops grants silently (as 1.1.11 did, and which is documented).

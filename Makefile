@@ -1,6 +1,6 @@
 # pg_lock_tree Makefile
 EXTENSION = pg_lock_tree
-DATA      = pg_lock_tree--1.0.0.sql pg_lock_tree--1.0.1.sql pg_lock_tree--1.0.2.sql pg_lock_tree--1.1.0.sql pg_lock_tree--1.1.1.sql pg_lock_tree--1.1.2.sql pg_lock_tree--1.1.3.sql pg_lock_tree--1.1.4.sql pg_lock_tree--1.1.5.sql pg_lock_tree--1.1.6.sql pg_lock_tree--1.1.7.sql pg_lock_tree--1.1.8.sql pg_lock_tree--1.1.9.sql pg_lock_tree--1.1.10.sql pg_lock_tree--1.1.11.sql pg_lock_tree--1.1.12.sql pg_lock_tree--1.1.13.sql pg_lock_tree--1.1.14.sql pg_lock_tree--1.1.15.sql pg_lock_tree--1.1.16.sql pg_lock_tree--1.2.0.sql pg_lock_tree--1.2.1.sql pg_lock_tree--1.3.0.sql pg_lock_tree--1.2.1--1.3.0.sql pg_lock_tree--1.4.0.sql pg_lock_tree--1.3.0--1.4.0.sql pg_lock_tree--1.5.0.sql pg_lock_tree--1.4.0--1.5.0.sql pg_lock_tree--1.5.1.sql pg_lock_tree--1.5.0--1.5.1.sql pg_lock_tree--1.5.2.sql pg_lock_tree--1.5.1--1.5.2.sql pg_lock_tree--1.5.3.sql pg_lock_tree--1.5.2--1.5.3.sql pg_lock_tree--1.6.0.sql pg_lock_tree--1.5.3--1.6.0.sql
+DATA      = pg_lock_tree--1.0.0.sql pg_lock_tree--1.0.1.sql pg_lock_tree--1.0.2.sql pg_lock_tree--1.1.0.sql pg_lock_tree--1.1.1.sql pg_lock_tree--1.1.2.sql pg_lock_tree--1.1.3.sql pg_lock_tree--1.1.4.sql pg_lock_tree--1.1.5.sql pg_lock_tree--1.1.6.sql pg_lock_tree--1.1.7.sql pg_lock_tree--1.1.8.sql pg_lock_tree--1.1.9.sql pg_lock_tree--1.1.10.sql pg_lock_tree--1.1.11.sql pg_lock_tree--1.1.12.sql pg_lock_tree--1.1.13.sql pg_lock_tree--1.1.14.sql pg_lock_tree--1.1.15.sql pg_lock_tree--1.1.16.sql pg_lock_tree--1.2.0.sql pg_lock_tree--1.2.1.sql pg_lock_tree--1.3.0.sql pg_lock_tree--1.2.1--1.3.0.sql pg_lock_tree--1.4.0.sql pg_lock_tree--1.3.0--1.4.0.sql pg_lock_tree--1.5.0.sql pg_lock_tree--1.4.0--1.5.0.sql pg_lock_tree--1.5.1.sql pg_lock_tree--1.5.0--1.5.1.sql pg_lock_tree--1.5.2.sql pg_lock_tree--1.5.1--1.5.2.sql pg_lock_tree--1.5.3.sql pg_lock_tree--1.5.2--1.5.3.sql pg_lock_tree--1.6.0.sql pg_lock_tree--1.5.3--1.6.0.sql pg_lock_tree--1.7.0.sql pg_lock_tree--1.6.0--1.7.0.sql
 PGFILEDESC = "pg_lock_tree - readable lock-wait trees"
 
 PG_CONFIG = pg_config
@@ -41,7 +41,7 @@ defects:
 # phony. Without this, `make scenarios` sees the scenarios/ directory, decides the target is already
 # up to date, and does nothing at all, which it did until this line existed. A target that silently
 # does nothing is worse than a broken one, because the documentation says it captures output.
-.PHONY: install install-upgrades prove defects demo check-install scenarios lint-docs lint-matrix capture lint check-alert explain-alert check-deadlock bench-history bench-overhead check-upgrade check-schema check-examples check-ci pgxn-check pgxn-package
+.PHONY: install install-upgrades prove defects demo check-install check-install-binding scenarios lint-docs lint-matrix capture lint check-alert explain-alert check-deadlock bench-history bench-overhead check-upgrade check-schema check-examples check-ci pgxn-check pgxn-package
 
 # See the extension work on a real blocking chain: rebuilds the nightly-batch incident
 # with dblink, shows the tree, the roots and the actions, then cleans up after itself.
@@ -125,6 +125,9 @@ bench-overhead:
 
 check-upgrade:
 	./scripts/check-upgrade.sh
+
+check-install-binding:
+	./scripts/check-install-binding.sh
 
 # The release gate. Reads CI for a commit and refuses unless every workflow is green.
 #

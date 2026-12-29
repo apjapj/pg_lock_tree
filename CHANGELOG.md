@@ -1,5 +1,74 @@
 # pg_lock_tree changelog
 
+## 1.7.0 (2026-12-29)
+
+Two read functions for the extensions that link to pg_lock_tree, a fix to the rate
+`lock_tree_history_size()` reports, and a pinned `search_path` on every function with install and
+update scripts that bind only to `pg_catalog`, which closes two privilege issues in every earlier
+version (`SECURITY.md`). Update path 1.6.0 -> 1.7.0; see `docs/family-reads.md` for which sibling
+calls what.
+
+**`lock_tree_relation_blockers(rel, wanted_mode)`**, for pg_bloat_cause: live, one row per lock on one
+relation whose mode conflicts with `wanted_mode` (default `ShareUpdateExclusiveLock`), granted holders
+first, then queued requests, each with its chain from `lock_tree` (`root_pid`, `depth`, `path`,
+`root_state`). Queued requests are included because PostgreSQL refuses a conditional acquire, which
+is what a non-wraparound autovacuum makes, while a conflicting request is waiting; measured with a
+queued `ALTER TABLE` behind an `ACCESS SHARE` reader, where `VACUUM (SKIP_LOCKED)` skipped the table.
+
+**`lock_tree_query_waits(window_start, window_end, query_ids)`**, for pg_query_regress and
+pg_slow_cause: from the sampled history, per waiting query id, samples waiting, wait episodes, a
+lower-bound wait time, the longest wait, and `samples_taken` from `lock_tree_deadlock` so an
+unsampled window reads as not established rather than as zero. Reads the archive when the caller may
+(`archive_read`). `unattributed_waits` counts waiting rows with no query id: a session waiting for a
+table lock has none while it waits, because table locks are taken during parse analysis, before the
+id is computed (measured on 18; row-lock waiters carry their id). `docs/reference.md` and `demo.sql`
+said every waiter had a NULL query id; both now say which waiters do.
+
+**Fixed: `lock_tree_history_size()` overstated `bytes_per_day` and understated `days_to_1gb`** by the
+number of samples in the table, since the function was added: it divided the table's bytes by one
+sample interval instead of by the time the history took to write. One day sampled every minute
+(1,992 kB) read as 2,801 MB a day and 0.4 days to a gigabyte instead of about 525. Same columns;
+`CREATE OR REPLACE`, so the grant survives. Recorded as `defects/history-size-rate`; `test/34` catches
+it. The docs also stop quoting the pre-1.5.1 timing: the `GROUP BY` rewrite in 1.5.1 measured 2.95 s
+on a year of history, down from 6.3 s.
+
+**Security: every function now pins `search_path = pg_catalog, pg_temp`.** Before 1.7.0 only
+`lock_tree_sample()` and `lock_tree_redact()` pinned it, to `pg_catalog` alone, which leaves PostgreSQL
+searching `pg_temp` first for relations. For `lock_tree_sample()`, which is `SECURITY DEFINER`, that let
+a role with `EXECUTE` on it run code with the owner's rights. Every version from 0.4, which added the
+function, to 1.6.0 is affected and no longer supported; before 1.0.1 that was any role, since
+`EXECUTE` was granted to `PUBLIC` (`SECURITY.md` has the workaround). Every other function followed the caller's path. The
+update script sets the pin with `ALTER FUNCTION`, so grants and comments survive. Three exceptions:
+`lock_tree_age()`, `lock_tree_mode_short()` and `lock_tree_state_short()` take a SQL-standard body
+instead, because a pinned SQL function is never inlined and these run once per tree line. Such a
+body binds its names when the extension is installed or updated, so every operator in it is written
+`OPERATOR(pg_catalog.x)` and every type pg_catalog-qualified, and `scripts/check-install-binding.sh`
+checks in `pg_depend`, with look-alike operators created beforehand, that they bind to nothing else; and
+`lock_tree_archive()` and `lock_tree_prune_batched()` set the path inside their bodies, after every
+`COMMIT`, because PostgreSQL refuses `COMMIT` in a procedure with a `SET` clause.
+`lock_tree_statements()` now finds `pg_stat_statements` through the schema its extension is installed
+in. The install and update scripts now resolve every name in `pg_catalog` alone, and the update
+re-creates `lock_tree` and `lock_tree_replay_samples`. In every earlier version, from 0.1, the views
+were bound to whatever operators and functions the installing role's search_path found, starting
+with the extension's own schema. So a role able to create objects there beforehand could get its
+own operator bound into `lock_tree`, and run it with the rights of whoever read the view
+(`SECURITY.md`). `scripts/check-install-binding.sh` puts look-alikes of every operator and function
+the scripts name into the schema, then installs fresh and updates from 1.6.0 after an install that
+had bound them. It requires nothing outside `pg_catalog` in `pg_depend`. One visible change follows from the pin: relations in reader output and alert payloads
+are always schema-qualified (`on public.ledger`), where they used to follow the caller's path;
+`SELECT * FROM lock_tree` still does. Measured on a 320-session queue on 18, before and after: no incident reader got slower, and the
+SQL readers were 18 to 25% faster, probably because a pinned function keeps its plan. `test/35` plants look-alike
+functions, operators and temporary views in front of `pg_catalog` and calls every function;
+`defects/sample-temp-first` and `defects/roots-unpinned` record the two shapes it catches.
+
+**Smaller fixes.** `demo.sql` now refuses to run when `lock_tree_history` holds rows it did not write,
+instead of emptying them; its header said "safe to re-run". `ci/job.sh`, `ci/server.sh`, `ci/psql`
+and `scripts/check-defects.sh` name their container `pg-test-lock-tree-ci-<major>` (override with
+`CI_CONTAINER`), a name shared test hosts recognise, and two majors no longer clash. The Dependabot
+configuration no longer names a reviewer account. The release kit is re-vendored from the shared harness, whose
+public-release scan is stricter; the replication CI files, which name internal hosts and accounts,
+are left out of the public tree and the PGXN archive.
+
 ## 1.6.0 (2026-12-26)
 
 `lock_tree_wait_totals()` exposes PostgreSQL 19's `pg_stat_lock` totals: one row per lock type with

@@ -3,7 +3,7 @@
 [![CI](https://github.com/apjapj/pg_lock_tree/actions/workflows/test.yml/badge.svg)](https://github.com/apjapj/pg_lock_tree/actions/workflows/test.yml)
 [![Licence: PostgreSQL](https://img.shields.io/badge/licence-PostgreSQL-blue.svg)](LICENSE)
 
-Readable lock-wait trees for PostgreSQL 14 and later. 14 stays tested past its November 2026 end of life, including 1.5.3.
+Readable lock-wait trees for PostgreSQL 14 and later. 14 stays tested past its November 2026 end of life.
 
 When a database "hangs", it is usually one session at the front of a lock queue with everything
 else waiting politely behind it. This extension shows that queue as a tree, names the root
@@ -13,7 +13,7 @@ Pure SQL. No C, no background worker, no `shared_preload_libraries`, no restart.
 
 | | |
 |---|---|
-| Current release | **v1.6.0** (green on the PG 14 to 19.0 CI matrix) |
+| Current release | **v1.7.0** (green on the PG 14 to 19.0 CI matrix) |
 | Requires | PostgreSQL 14+, a superuser for `CREATE EXTENSION` |
 | Licence | PostgreSQL |
 
@@ -27,18 +27,6 @@ On **RDS, Aurora or another managed instance the install path is untested.** You
 `pg_tle` loads SQL extensions without filesystem access. Plausible is not tested, and
 [INSTALL.md section C](INSTALL.md#c-on-rds-aurora-or-another-managed-instance) says so in full.
 
-## Replication CI
-
-The `replication` workflow runs the physical-async (P1) topology on PostgreSQL 14, 15, 16, 17, 18
-and 19.0. The extension is installed on the entry server, carried to a physical standby by a base
-backup, and then checked on the standby: the functions and relations exist, and the standby's tree
-contains none of the primary's sessions. A deliberately blocked pair on the primary is checked in
-the primary's own tree.
-
-`REPLICATION_FORGE_URL` is a repository variable and `REPLICATION_READ_TOKEN` is a repository
-secret; neither is printed. If either is absent, the job reports `not measured` with the missing
-name rather than passing.
-
 ## PostgreSQL 13 and older
 
 PostgreSQL 13 and older are not supported. On PostgreSQL 13.23 (2026-10-29), `CREATE EXTENSION
@@ -48,28 +36,34 @@ pg_lock_tree` fails with:
 PostgreSQL 13 and older: needs PostgreSQL 14 or later; this is 13.x
 ```
 
-## The incident, end to end
+<!-- BEGIN family section: generated from scripts/family.toml by scripts/family-section.py; edit the list, not this text -->
+## The family
 
-This tool answers one question; the family covers the rest, and the three install independently.
-They share the alert contract and the reference listener in
-[pg_incident_watch](https://github.com/apjapj/pg_incident_watch).
+pg_lock_tree is one of a family of small, pure-SQL PostgreSQL extensions. Each one answers one question and installs on its own. Any combination can share a database. The family at the time of this release:
 
-| Tool | Question it answers |
+| Extension | Question it answers |
 |---|---|
-| [pg_lock_tree](https://github.com/apjapj/pg_lock_tree) | what is stuck now |
-| [pg_bloat_cause](https://github.com/apjapj/pg_bloat_cause) | what is slowing down |
-| [pg_limit_runway](https://github.com/apjapj/pg_limit_runway) | what will break next |
+| **pg_lock_tree** (this extension) | What is stuck right now? |
+| [pg_bloat_cause](https://github.com/apjapj/pg_bloat_cause) | What is keeping dead rows from being cleaned up? |
+| [pg_limit_runway](https://github.com/apjapj/pg_limit_runway) | Which hard limit will we hit next, and when? |
+| [pg_migration_guard](https://github.com/apjapj/pg_migration_guard) | Will this change lock production? |
+| [pg_config_risk](https://github.com/apjapj/pg_config_risk) | Which setting is putting my data at risk? |
+| [pg_query_regress](https://github.com/apjapj/pg_query_regress) | What got slower since yesterday? |
+| [pg_index_waste](https://github.com/apjapj/pg_index_waste) | Which indexes cost more than they give? |
+| [pg_slow_cause](https://github.com/apjapj/pg_slow_cause) | What in this plan is making the query slow? |
+| [pg_wal_pressure](https://github.com/apjapj/pg_wal_pressure) | Why is WAL piling up? |
+| [pg_lag_cause](https://github.com/apjapj/pg_lag_cause) | Why is the standby behind? |
 
-The umbrella also tests all three in one database, so installing more than one is a supported
-combination rather than an accident.
+The current list, the shared alert format and the reference listener are in [pg_incident_watch](https://github.com/apjapj/pg_incident_watch). That repository also has the script that installs the extensions together in one database and runs their tests.
+<!-- END family section -->
 
 ## Where to go
 
-Split by when you arrive, not by feature. Four moments, and the case that comes up first in each:
+Split by when you arrive, not by feature, with the case that comes up first in each:
 
 | You are | You have | Start at |
 |---|---|---|
-| On call, mid-incident, right now | a minute | **[The incident card](#the-incident-card)** below |
+| On call, mid-incident, right now | a minute | **The incident card**, below |
 | On call, and the queue is too wide to read | a minute | [docs/incident.md](docs/incident.md) |
 | Setting it up | an hour | **[INSTALL.md](INSTALL.md)**, then [docs/history.md](docs/history.md) and [docs/alerting.md](docs/alerting.md) |
 | After the incident, with an afternoon | an afternoon | [docs/after-the-incident.md](docs/after-the-incident.md) |
@@ -114,6 +108,7 @@ at: which statement held the queue up, and for how long.
 ## Quick start
 
 ```bash
+pgxn install pg_lock_tree             # from PGXN; or, from a clone or the PGXN zip:
 sudo make install                     # needs postgresql-server-dev-NN and a superuser shell
 sudo -u postgres psql -c 'CREATE EXTENSION pg_lock_tree;'
 make check-install                    # prove the installation, on your own server
@@ -139,10 +134,10 @@ Captured from a run of `make demo`, with pids and waits replaced by `<PID>` and 
 
 ```
 <PID>  idle in transaction  <AGE>  nightly_batch  UPDATE demo_ledger SET amount = amount WHERE id = 1
-└─<PID>  <AGE>  for AccessExclusiveLock on demo_ledger  relation  ALTER TABLE demo_ledger ADD COLUMN note text
-  └─<PID>  <AGE>  for AccessShareLock on demo_ledger  relation  SELECT sum(amount) FROM demo_ledger WHERE id = 1
-  └─<PID>  <AGE>  for AccessShareLock on demo_ledger  relation  SELECT * FROM demo_ledger ORDER BY id LIMIT 10
-  └─<PID>  <AGE>  for AccessShareLock on demo_ledger  relation  SELECT count(*) FROM demo_ledger
+└─<PID>  <AGE>  for AccessExclusiveLock on public.demo_ledger  relation  ALTER TABLE demo_ledger ADD COLUMN note text
+  └─<PID>  <AGE>  for AccessShareLock on public.demo_ledger  relation  SELECT sum(amount) FROM demo_ledger WHERE id = 1
+  └─<PID>  <AGE>  for AccessShareLock on public.demo_ledger  relation  SELECT * FROM demo_ledger ORDER BY id LIMIT 10
+  └─<PID>  <AGE>  for AccessShareLock on public.demo_ledger  relation  SELECT count(*) FROM demo_ledger
 ```
 
 <!-- /generated -->

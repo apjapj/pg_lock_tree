@@ -20,6 +20,7 @@ make check-deadlock     # prove a real deadlock moves the counter and the sample
 make check-deadlock DEADLOCK_TIMEOUT=15s   # same, with s6's timeout: proves the cycle AND the count
 make bench-history      # time the read side against a synthetic 1.2M row history (truncates it and the archive)
 make check-upgrade      # every upgrade path ends in the same objects as a fresh install, plus the 1.1.8 dependents refusal
+make check-install-binding  # the three SQL-standard helpers bind only to pg_catalog, even with operators planted before install or update
 make check-schema       # install into a private schema, then use it from a caller that cannot see it
 make defects            # re-inject every recorded defect (defects/); the test must fail on each
 make explain-alert PAYLOAD='…'   # explain a payload you already have, no database needed
@@ -68,6 +69,8 @@ terminate backends rather than mocking anything:
 | `test/31_interval_arguments.sql` | NULL, zero and negative interval and retention arguments across every interval-taking function: destructive retention rejects NULL and negative older_than, archive_find rejects NULL or negative bounds, and the read-only window functions accept NULL, zero and negative as empty/future windows |
 | `test/32_notify_delivery.sql` | one root escalates while another stays notable but quiet; records `pg_notify` through a shadow schema and asserts exactly one payload is delivered, so a per-root flag regression cannot send an extra notification without changing the return count |
 | `test/33_pg_stat_lock.sql` | `lock_tree_wait_totals()` columns and safe empty result on PostgreSQL 14 to 18; on 19 a relation wait longer than `deadlock_timeout` is counted, `pg_stat_reset_shared('lock')` clears it and moves `stats_reset`, and every column is non-null |
+| `test/34_family_reads.sql` | the reads sibling extensions call. `lock_tree_relation_blockers()`: a queued `ALTER` behind an `ACCESS SHARE` reader is reported and rooted at the reader, a conditional `SHARE UPDATE EXCLUSIVE` acquire is refused in that state, a `SHARE` holder is its own root, `wanted_mode` is honoured, bad mode and NULL relation raise 22023. `lock_tree_query_waits()` on an exact fixture: samples, episodes, lower-bound wait, unattributed rows, one row per requested id, an unsampled window, the archive read by a superuser and skipped for a role without the grant. `lock_tree_history_size()`: a day sampled every minute reports about one day's bytes per day |
+| `test/35_search_path.sql` | no function follows the caller's `search_path`: look-alike functions (`format`, `pg_blocking_pids`, `now` and others), the `=` and `<` operators and a `pg_stat_statements` view in a schema ahead of `pg_catalog`, and `pg_locks`, `pg_stat_activity` and `pg_stat_database` views in `pg_temp`, all raising; every function is called with a live chain and sampled history, the two procedures on rows they must move, and a role with only `EXECUTE` on `lock_tree_sample()` cannot get its temporary view read |
 There is no `test/20`. Nothing was ever written at that number, and renumbering to close the gap
 would change three filenames in the history for no benefit.
 
@@ -309,3 +312,15 @@ installation therefore never has to reinstall to get a fix.
    written as such, in the same words, until someone has run it. That has already happened once at
    1.0.1 for the deadlock log line, and the changelog records both the original claim and how it was
    finally checked.
+
+## Replication CI
+
+The `replication` workflow runs the physical-async (P1) topology on PostgreSQL 14, 15, 16, 17, 18
+and 19.0. The extension is installed on the entry server, carried to a physical standby by a base
+backup, and then checked on the standby: the functions and relations exist, and the standby's tree
+contains none of the primary's sessions. A deliberately blocked pair on the primary is checked in
+the primary's own tree.
+
+`REPLICATION_FORGE_URL` is a repository variable and `REPLICATION_READ_TOKEN` is a repository
+secret; neither is printed. If either is absent, the job reports `not measured` with the missing
+name rather than passing.

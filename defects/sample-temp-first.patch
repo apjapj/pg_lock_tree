@@ -1,0 +1,11 @@
+--- a/pg_lock_tree--1.7.0.sql
++++ b/pg_lock_tree--1.7.0.sql
+@@ -2485,7 +2485,7 @@
+ CREATE FUNCTION @extschema@.lock_tree_sample()
+ RETURNS bigint
+ LANGUAGE sql SECURITY DEFINER
+-SET search_path = pg_catalog, pg_temp
++SET search_path = pg_catalog
+ -- A monitor never waits behind a lock. The history table can be held by a DDL change or a long
+ -- transaction, and a scheduled sample that blocks behind it is worse than a sample that fails
+ -- visibly: the scheduler sees the error and the next tick tries again.

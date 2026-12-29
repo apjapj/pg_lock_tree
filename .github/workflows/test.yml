@@ -195,7 +195,7 @@ jobs:
           # is already in the job environment above, which ci/server.sh also set on the container, so
           # this step does not set it.
           export PGHOST=127.0.0.1 PGPORT=5518 PGUSER=postgres PGDATABASE=postgres
-          for s in check-upgrade check-install check-schema check-examples \
+          for s in check-upgrade check-install check-schema check-examples check-install-binding \
                    check-alert check-deadlock; do
             printf '=== %s ===\n' "$s"
             if ./scripts/$s.sh; then
@@ -210,9 +210,13 @@ jobs:
           if ./scenarios/run.sh; then printf '    ok scenarios\n'
           else printf '    FAIL scenarios\n'; fail=1; fi
 
+          # A database of its own: the checks above leave rows in lock_tree_history, and demo.sql
+          # refuses to run over history it did not write (1.7.0) rather than emptying it.
           printf '=== demo.sql ===\n'
-          if psql -qX -v ON_ERROR_STOP=1 -f demo.sql; then printf '    ok demo.sql\n'
+          psql -qX -c "DROP DATABASE IF EXISTS lock_tree_demo" -c "CREATE DATABASE lock_tree_demo"
+          if psql -qX -v ON_ERROR_STOP=1 -d lock_tree_demo -f demo.sql; then printf '    ok demo.sql\n'
           else printf '    FAIL demo.sql\n'; fail=1; fi
+          psql -qX -c "DROP DATABASE IF EXISTS lock_tree_demo WITH (FORCE)"
 
           exit $fail
 

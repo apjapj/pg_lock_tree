@@ -50,10 +50,11 @@ the whole value of it is that it is the real thing.
 server, which is what `install-path-checks` runs after `make install`:
 
 ```bash
+export CI_CONTAINER=pg-test-lock-tree-ci
 ./ci/server.sh up 18 5518 make
-docker exec pg-lock-tree-ci mkdir -p /src
-docker cp . pg-lock-tree-ci:/src
-docker exec -w /src pg-lock-tree-ci make install
+docker exec "$CI_CONTAINER" mkdir -p /src
+docker cp . "$CI_CONTAINER":/src
+docker exec -w /src "$CI_CONTAINER" make install
 export PGHOST=127.0.0.1 PGPORT=5518 PGUSER=postgres PGPASSWORD=test PGDATABASE=postgres
 ./scripts/check-upgrade.sh
 ./ci/server.sh down

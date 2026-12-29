@@ -66,16 +66,35 @@ and it names all of them. The decision is in
 [docs/roadmap.md](roadmap.md#considered-and-not-planned); what is here is the reason the exception
 is safe.
 
-### Why two functions pin `search_path` and the rest do not
+### Why every function pins `search_path`
 
-`lock_tree_sample()` pins it because it is `SECURITY DEFINER` and reads every session's query text
-through `pg_stat_activity`. `lock_tree_redact()` pins it because `lock_tree_sample()` inlines it,
-being `IMMUTABLE`.
+Since 1.7.0 every function runs with `search_path = pg_catalog, pg_temp`. A function that followed the
+caller's path could be handed a look-alike: a function or operator with a catalog name, in a schema
+the caller put ahead of `pg_catalog`, or a temporary view named after a catalog view. `pg_temp` is
+named last on purpose: left out, PostgreSQL searches it first for relations. Before 1.7.0 only
+`lock_tree_sample()` and `lock_tree_redact()` pinned it, to `pg_catalog` alone, which is exactly that
+case, and for `lock_tree_sample()`, which is `SECURITY DEFINER`, it let a role with `EXECUTE` on it run
+code as the owner. `test/35_search_path.sql` plants look-alikes of every kind and calls every
+function with them in front.
 
-A pinned `search_path` is the correct choice for both and the only situation in which an
-**unqualified** call to a sibling fails, since `pg_catalog` is the whole path. Everywhere else the
-caller has the extension's schema on its path, so an unqualified reference resolves anyway and the
-mistake is invisible until somebody installs into a private schema.
+Three kinds of function do it differently:
+
+- `lock_tree_age()`, `lock_tree_mode_short()` and `lock_tree_state_short()` have a SQL-standard body
+  (`RETURN ...`) instead of a pin. Its names are resolved once, at `CREATE EXTENSION`, so the caller's
+  path never reaches it, and unlike a pinned SQL function it can still be inlined. These run once per
+  tree line: pinned, `lock_tree_text_short()` was 8 to 15% slower on a 320-session queue.
+- `lock_tree_archive()` and `lock_tree_prune_batched()` set the path inside their bodies, and again
+  after every `COMMIT`, because PostgreSQL refuses `COMMIT` in a procedure that has a `SET` clause.
+- `lock_tree_statements()` finds `pg_stat_statements` through the schema its extension is installed
+  in, since the pinned path no longer reaches it by name.
+
+Two consequences. Relations in reader output are always schema-qualified, `on public.ledger` rather
+than `on ledger`, because `regclass` qualifies a name that is not on the current path and the path is
+now `pg_catalog`; `SELECT * FROM lock_tree`, a view, still renders against the caller's path. And an
+**unqualified** call to a sibling fails in every function, so each one is written
+`@extschema@.lock_tree_...`. The cost was measured before and after on a live 320-session queue on
+PostgreSQL 18: no incident reader got slower, and the SQL readers were 18 to 25% faster, probably because a
+pinned function keeps its plan instead of having its body planned into every caller.
 
 That is the whole argument for `test/22_schema_install.sql` and `scripts/check-schema.sh`: they exist
 to make the one case visible. The header of the test records what has and has not been proved about

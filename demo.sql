@@ -6,17 +6,15 @@
 --
 --   psql -X -f demo.sql          as a superuser; needs the dblink contrib module
 --
--- Safe to re-run, with one exception worth stating plainly rather than leaving to be
--- discovered: everything it CREATES is terminated and dropped at the end, but it also
--- TRUNCATEs lock_tree_history, at the start and again at the end, and that is a table it did
--- not create. If the database you point this at holds real sampled history, the demo empties it
--- and does not put it back. It does NOT touch lock_tree_history_archive, so a cold tier is safe
--- from this script, which is the right way round: the demo reads the history and never reads the
--- archive, so emptying the archive would destroy data while protecting no output of its own.
+-- Safe to re-run, and safe to point at a database with real history: before it creates anything it
+-- checks lock_tree_history, and if that table holds any row the demo did not write itself (its
+-- fixture is root_pid 900, application 'nightly_batch'), it stops with an error and changes
+-- nothing. Section 8 empties lock_tree_history at its start and again at the end, so it may only run
+-- on a history that is empty or holds nothing but an earlier run's fixture. It never touches
+-- lock_tree_history_archive or lock_tree_deadlock.
 --
--- So: run this on a scratch database. On a database with history you care about, either skip it
--- or take the history first, which is what scripts/bench-history.sh does with --force and what
--- this script does not ask for.
+-- Everything else it creates is terminated and dropped at the end. Before 1.7.0 this header said
+-- "safe to re-run" while the script emptied whatever history it found; the check above is the fix.
 --
 -- Mechanical output (connecting, BEGIN, UPDATE 1) is suppressed. Only the
 -- interesting results are shown.
@@ -39,6 +37,19 @@
 \o /dev/null
 CREATE EXTENSION IF NOT EXISTS pg_lock_tree;
 CREATE EXTENSION IF NOT EXISTS dblink;
+-- The guard the header promises. Runs before anything is created, so a refusal leaves the database
+-- as it was.
+DO $guard$
+DECLARE n bigint;
+BEGIN
+  SELECT count(*) INTO n FROM lock_tree_history
+   WHERE (root_pid = 900 AND application_name = 'nightly_batch') IS NOT TRUE;
+  IF n > 0 THEN
+    RAISE EXCEPTION 'demo.sql: lock_tree_history holds % row(s) this demo did not write', n
+      USING HINT = 'Run the demo on a scratch database. It empties lock_tree_history in section 8.';
+  END IF;
+END
+$guard$;
 DROP TABLE IF EXISTS demo_ledger; DROP TABLE IF EXISTS demo_pids;
 DROP TABLE IF EXISTS demo_x; DROP TABLE IF EXISTS demo_y;
 \o
@@ -269,8 +280,10 @@ TRUNCATE lock_tree_history;
 -- All the rows of one sample share one sampled_at. That shared instant is what lets the
 -- grouping tell "one tree, seen three times" from "three one-session trees", so the
 -- fixture has to put each sample's depths together at one timestamp.
--- query_id is on the ROOT rows only, because a blocked query has no query_id for as long as it is
--- blocked: the server assigns one when the statement completes. That is why the depth-1 and depth-2
+-- query_id is on the ROOT rows only. The waiters here wait for a table lock, and PostgreSQL takes a
+-- statement's table locks during parse analysis, before it computes the query id, so a session
+-- blocked on one shows a NULL query_id for as long as it waits (measured on 18). A session blocked
+-- on a ROW lock is past that point and does carry its id. That is why the depth-1 and depth-2
 -- rows below carry NULL. 0.12 reports per-query figures off exactly this column, so a fixture
 -- without it would leave lock_tree_duration() with nothing to say.
 INSERT INTO lock_tree_history (sampled_at, root_pid, depth, pid, state, waiting_for,

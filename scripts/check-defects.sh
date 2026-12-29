@@ -57,7 +57,8 @@ default_version=$(sed -n "s/^default_version *= *'\(.*\)'/\1/p" pg_lock_tree.con
 rel="pg_lock_tree--$default_version.sql"
 [ -f "$rel" ] || { echo "no release script $rel; the control file names a version with no file" >&2; exit 1; }
 
-num=${v//[^0-9]/}; port=55$num; container=pg-lock-tree-ci
+num=${v//[^0-9]/}; port=55$num
+export CI_CONTAINER=${CI_CONTAINER:-pg-test-lock-tree-ci-$num}; container=$CI_CONTAINER
 OUT=""
 SCRATCH=""
 RUNN=0

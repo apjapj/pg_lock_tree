@@ -17,13 +17,14 @@
 # Split out of the workflow for the same reason ci/job.sh exists: a red run has to be reproducible
 # with one command, and a 90-line `run:` block in YAML is not one.
 #
-# The container name is fixed, because a job runs one at a time and a leftover from a cancelled job
-# would otherwise make the next one fail on a name clash rather than on its own merits. `up` removes
-# any stale one first for the same reason.
+# The container name comes from CI_CONTAINER (ci/job.sh sets one per major) and defaults to
+# pg-test-lock-tree-ci, a name shared test hosts count as a test container. A leftover from a cancelled
+# job would otherwise make the next one fail on a name clash rather than on its own merits, so `up`
+# removes any stale one of the same name first.
 set -uo pipefail
 
 cmd=${1:?usage: ci/server.sh up <major> <port> | down}
-name=pg-lock-tree-ci
+name=${CI_CONTAINER:-pg-test-lock-tree-ci}
 
 if [ "$cmd" = down ]; then
     docker rm -f -v "$name" >/dev/null 2>&1 || true

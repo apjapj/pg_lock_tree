@@ -1,6 +1,6 @@
---- a/pg_lock_tree--1.6.0.sql
-+++ b/pg_lock_tree--1.6.0.sql
-@@ -3486,67 +3486,23 @@
+--- a/pg_lock_tree--1.7.0.sql
++++ b/pg_lock_tree--1.7.0.sql
+@@ -3933,67 +3933,23 @@
    -- with a guarded dynamic query. This one does not need that machinery: the history carries
    -- query_id, and the totals are pure aggregation over a table this extension owns. Joining the
    -- text back in is one line for whoever has the module loaded, shown in the comment below.

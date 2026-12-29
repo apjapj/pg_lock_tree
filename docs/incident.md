@@ -32,8 +32,8 @@ SELECT * FROM lock_tree_wide();
 ```
  root_pid |    application_name    |        state        | blocked_sessions | max_depth | longest_wait |      wait_events      |   first_waiting_for
 ----------+------------------------+---------------------+------------------+-----------+--------------+-----------------------+------------------------
-      179 | nightly_reconciliation | idle in transaction |               40 |         1 | 3m12s        | {ClientRead,relation} | AccessShareLock on ledger
-      180 | reporting_rollup       | idle in transaction |               15 |         1 | 3m12s        | {ClientRead,relation} | AccessShareLock on ledger_daily
+      179 | nightly_reconciliation | idle in transaction |               40 |         1 | 3m12s        | {ClientRead,relation} | AccessShareLock on public.ledger
+      180 | reporting_rollup       | idle in transaction |               15 |         1 | 3m12s        | {ClientRead,relation} | AccessShareLock on public.ledger_daily
 ```
 
 Two rows instead of fifty-seven. `lock_tree_summary()` collapses it to one, which is the shape a
@@ -257,9 +257,9 @@ The same incident, grouped by pid and object:
 <!-- illustrative: written by hand, the same point as the table above it in the grouped form. -->
 
 ```
- root_pid | root_object                         | blocked_sessions
-        0 | AccessExclusiveLock on ledger       |                2
-        0 | AccessExclusiveLock on orders       |                2
+ root_pid | root_object                          | blocked_sessions
+        0 | AccessExclusiveLock on public.ledger |                2
+        0 | AccessExclusiveLock on public.orders |                2
 ```
 
 **`root_object` is what a prepared-transaction root is holding.** It is `NULL` for a session root,

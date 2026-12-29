@@ -59,7 +59,7 @@ SELECT is((SELECT backend_type FROM lock_tree_backend(pg_backend_pid())), 'clien
           'the row carries the backend type');
 SELECT is((SELECT blocked_by FROM lock_tree_backend(pg_backend_pid())), '{}'::int[],
           'a backend that is not waiting has no blockers');
-SELECT ok((SELECT holds @> ARRAY['AccessExclusiveLock on lt_bk_t']
+SELECT ok((SELECT holds @> ARRAY['AccessExclusiveLock on public.lt_bk_t']
              FROM lock_tree_backend(:blk_pid)),
           'the blocker reports the lock it holds, by mode and object');
 SELECT is((SELECT blocked_by FROM lock_tree_backend(:wait_pid)), ARRAY[:blk_pid]::int[],

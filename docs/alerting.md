@@ -163,17 +163,18 @@ rather than a slightly later one.
  "channel":"lock_tree","event":"alerting","level":1,"previous_level":null,"root_pid":179,
  "root_object":null,"application_name":"nightly_reconciliation",
  "blocked_sessions":40,"max_depth":2,"longest_wait":"3m12s",
- "waiting_for":"AccessShareLock on ledger"}
+ "waiting_for":"AccessShareLock on public.ledger"}
 ```
 
 Every key in an `alerting` payload is always present, `null` where there is genuinely nothing to say.
 A `cleared` payload is the one exception: it omits `previous_level` rather than sending it null, as
 the section below explains.
 
-`waiting_for` is the lock mode and what it is on, `AccessShareLock on ledger` in the example. The
-relation is rendered with `regclass`, so it is schema-qualified only when it is not on the reading
-session's `search_path`: the same lock can read `on ledger` or `on public.ledger`, and neither form is
-a stable key. The history reads it back schema-qualified in every row, as
+`waiting_for` is the lock mode and what it is on, `AccessShareLock on public.ledger` in the example.
+The relation is rendered with `regclass` inside `lock_tree_notify()`, whose `search_path` is pinned to
+`pg_catalog, pg_temp` since 1.7.0, so it is schema-qualified in every payload whoever calls it. Before
+1.7.0 it followed the calling session's path, and the same lock could read `on ledger` or
+`on public.ledger`. The history reads it back schema-qualified too, as
 [after-the-incident.md](after-the-incident.md) notes.
 
 **There is no size check in this extension.** An earlier version of this paragraph said the server

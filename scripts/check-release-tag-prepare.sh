@@ -9,6 +9,12 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 repo=$PWD
+# release.sh --prepare needs the private-name list, which lives in .forgejo/ and never ships. A public
+# tree (GitHub, the PGXN zip) has no list and cannot prepare a release, so there is nothing to prove.
+if [ ! -f .forgejo/private-names.txt ]; then
+    echo "  skip  release tag check: no .forgejo/private-names.txt (a public tree cannot prepare a release)"
+    exit 0
+fi
 root=$(mktemp -d "${TMPDIR:-/tmp}/pg_lock_tree-release-tag-check.XXXXXX")
 trap 'rm -rf "$root"' EXIT
 
@@ -30,11 +36,30 @@ make_repo() {
     git -C "$dest" commit -q -m 'release check fixture'
 }
 
+# release.sh --prepare refuses without HARNESS_DIR, the canonical release kit it compares its copies
+# with. This fixture is about tags, not about a stale kit, so it rebuilds the canonical bodies from
+# the vendored copies (each copy is the canonical file plus a header) and points HARNESS_DIR there.
+kit_dir() {
+    # Outside the fixture, which --prepare requires to be a clean commit.
+    local case_dir=$1 d name
+    d=$(mktemp -d)
+    for name in release.sh pgxn-meta.py check-internal-refs.sh check-public-release.sh; do
+        sed -e '/^# vendored from the /d' -e '/^# Edit the /d' -e '/^# vendored-from: /d' \
+            -e '/^# vendored-sha256: /d' "$case_dir/scripts/$name" > "$d/$name"
+    done
+    # The private-name list is vendored to .forgejo/ (never shipped); release.sh compares it too.
+    sed -e '/^# vendored from the /d' -e '/^# Edit the /d' -e '/^# vendored-from: /d' \
+        -e '/^# vendored-sha256: /d' "$case_dir/.forgejo/private-names.txt" > "$d/private-names.txt"
+    printf '%s' "$d"
+}
+
 run_prepare() {
     local case_dir=$1 out=$2
     set +e
-    ( cd "$case_dir" && ./scripts/release.sh --prepare ) >"$out" 2>&1
+    local kit; kit=$(kit_dir "$case_dir")
+    ( cd "$case_dir" && HARNESS_DIR=$kit ./scripts/release.sh --prepare ) >"$out" 2>&1
     local rc=$?
+    rm -rf "$kit"
     set -e
     return "$rc"
 }

@@ -2,16 +2,15 @@
 ##############################################################################
 # 0. Install
 ##############################################################################
-psql:demo.sql:29: NOTICE:  extension "pg_lock_tree" already exists, skipping
-psql:demo.sql:30: NOTICE:  extension "dblink" already exists, skipping
-psql:demo.sql:31: NOTICE:  table "demo_ledger" does not exist, skipping
-psql:demo.sql:31: NOTICE:  table "demo_pids" does not exist, skipping
-psql:demo.sql:32: NOTICE:  table "demo_x" does not exist, skipping
-psql:demo.sql:32: NOTICE:  table "demo_y" does not exist, skipping
+psql:demo.sql:38: NOTICE:  extension "pg_lock_tree" already exists, skipping
+psql:demo.sql:53: NOTICE:  table "demo_ledger" does not exist, skipping
+psql:demo.sql:53: NOTICE:  table "demo_pids" does not exist, skipping
+psql:demo.sql:54: NOTICE:  table "demo_x" does not exist, skipping
+psql:demo.sql:54: NOTICE:  table "demo_y" does not exist, skipping
 +--------------+------------+
 |   extname    | extversion |
 +--------------+------------+
-| pg_lock_tree | 1.0.1      |
+| pg_lock_tree | 1.7.0      |
 +--------------+------------+
 (1 row)
 
@@ -51,15 +50,15 @@ psql:demo.sql:32: NOTICE:  table "demo_y" does not exist, skipping
  Note reads (report-c/d/e) sit under the ALTER TABLE, not under the batch:
  they queue behind whoever is ahead of them in the lock queue.
 
-+-------------------------------------------------------------------------------------------------------------+
-|                                               lock_tree_text                                                |
-+-------------------------------------------------------------------------------------------------------------+
-| <PID>  idle in transaction  <AGE>  nightly_batch  UPDATE demo_ledger SET amount = amount WHERE id = 1            |
-| └─<PID>  <AGE>  for AccessExclusiveLock on demo_ledger  relation  ALTER TABLE demo_ledger ADD COLUMN note text   |
-|   └─<PID>  <AGE>  for AccessShareLock on demo_ledger  relation  SELECT sum(amount) FROM demo_ledger WHERE id = 1 |
-|   └─<PID>  <AGE>  for AccessShareLock on demo_ledger  relation  SELECT * FROM demo_ledger ORDER BY id LIMIT 10   |
-|   └─<PID>  <AGE>  for AccessShareLock on demo_ledger  relation  SELECT count(*) FROM demo_ledger                 |
-+-------------------------------------------------------------------------------------------------------------+
++--------------------------------------------------------------------------------------------------------------------+
+|                                                   lock_tree_text                                                   |
++--------------------------------------------------------------------------------------------------------------------+
+| <PID>  idle in transaction  <AGE>  nightly_batch  UPDATE demo_ledger SET amount = amount WHERE id = 1                   |
+| └─<PID>  <AGE>  for AccessExclusiveLock on public.demo_ledger  relation  ALTER TABLE demo_ledger ADD COLUMN note text   |
+|   └─<PID>  <AGE>  for AccessShareLock on public.demo_ledger  relation  SELECT sum(amount) FROM demo_ledger WHERE id = 1 |
+|   └─<PID>  <AGE>  for AccessShareLock on public.demo_ledger  relation  SELECT * FROM demo_ledger ORDER BY id LIMIT 10   |
+|   └─<PID>  <AGE>  for AccessShareLock on public.demo_ledger  relation  SELECT count(*) FROM demo_ledger                 |
++--------------------------------------------------------------------------------------------------------------------+
 (5 rows)
 
 
@@ -191,7 +190,7 @@ psql:demo.sql:32: NOTICE:  table "demo_y" does not exist, skipping
 +---------------------+-----------------+------------------+------+---------------+-----------------+
 |      query_id       | session_samples | blocking_seconds | gaps | gaps_excluded |  applications   |
 +---------------------+-----------------+------------------+------+---------------+-----------------+
-| <PID> |               3 |         9600.000 |    2 |             0 | {nightly_batch} |
+| <PID> |               5 |         9600.000 |    2 |             0 | {nightly_batch} |
 +---------------------+-----------------+------------------+------+---------------+-----------------+
 (1 row)
 

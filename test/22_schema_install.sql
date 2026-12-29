@@ -3,8 +3,11 @@
 -- WHY THIS EXISTS. Every object is written with @extschema@, so the extension ought to install
 -- anywhere, and two objects make that more than a convention:
 --
---   lock_tree_sample()      SECURITY DEFINER, SET search_path = pg_catalog
---   lock_tree_redact()      SET search_path = pg_catalog
+--   lock_tree_sample()      SECURITY DEFINER, SET search_path = pg_catalog, pg_temp
+--   lock_tree_redact()      SET search_path = pg_catalog, pg_temp
+--
+-- (Since 1.7.0 every function pins search_path, so this is true of all of them; these two are the
+-- ones this file was written for, and test/35_search_path.sql covers the rest.)
 --
 -- A pinned search_path is right for a SECURITY DEFINER function that reads every session's query
 -- text, and it is also the one situation where an UNQUALIFIED reference to a sibling fails, because
@@ -122,14 +125,17 @@ SELECT is((SELECT count(*)::text
 -- ------------------------------------------------------ the two pinned functions
 
 -- The pin is what makes lock_tree_sample() safe to expose to a role. Asserting it exists stops a
--- future edit removing it for convenience, which is the likeliest way it goes.
-SELECT ok((SELECT (proconfig @> ARRAY['search_path=pg_catalog']::text[]) FROM pg_proc
-            WHERE proname = 'lock_tree_sample') IS NOT NULL,
-          'lock_tree_sample() pins search_path to pg_catalog, which is what a SECURITY DEFINER'
+-- future edit removing it for convenience, which is the likeliest way it goes. Since 1.7.0 every
+-- function pins it, to pg_catalog, pg_temp: pg_temp last, because left out it is searched first for
+-- relations (test/35_search_path.sql covers every function). Until 1.7.0 these two assertions read
+-- `(proconfig @> ...) IS NOT NULL`, which is true for false as well, so they could not fail.
+SELECT is((SELECT proconfig @> ARRAY['search_path=pg_catalog, pg_temp']::text[] FROM pg_proc
+            WHERE proname = 'lock_tree_sample'), true,
+          'lock_tree_sample() pins search_path to pg_catalog, pg_temp, which is what a SECURITY DEFINER'
           || ' function reading every session''s query text must do');
 
-SELECT ok((SELECT (proconfig @> ARRAY['search_path=pg_catalog']::text[]) FROM pg_proc
-            WHERE proname = 'lock_tree_redact') IS NOT NULL,
+SELECT is((SELECT proconfig @> ARRAY['search_path=pg_catalog, pg_temp']::text[] FROM pg_proc
+            WHERE proname = 'lock_tree_redact'), true,
           'lock_tree_redact() pins it too, and it is IMMUTABLE so it is inlined into its caller,'
           || ' which means a wrong reference there would surface as a plan-time failure');
 

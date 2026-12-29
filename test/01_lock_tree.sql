@@ -182,10 +182,10 @@ SELECT ok((SELECT n FROM acts_back) > 0,
 
 -- The hold side: one row per requested mode, with the held mode beside it.
 SELECT is((SELECT count(*)::int FROM lock_tree_root_holds()
-            WHERE object = 'lock_tree_t' AND held_mode = 'RowExclusiveLock'), 3,
+            WHERE object = 'public.lock_tree_t' AND held_mode = 'RowExclusiveLock'), 3,
           'lock_tree_root_holds() groups the root-held lock by the mode each waiter asks for');
 SELECT is((SELECT sum(waiting_sessions)::int FROM lock_tree_root_holds()
-            WHERE object = 'lock_tree_t' AND held_mode = 'RowExclusiveLock'), 4,
+            WHERE object = 'public.lock_tree_t' AND held_mode = 'RowExclusiveLock'), 4,
           'and the waiting sessions add up to the four in the tree');
 
 -- release the chain and confirm the tree empties

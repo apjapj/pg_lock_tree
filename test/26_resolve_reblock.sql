@@ -123,6 +123,11 @@ $drain$;
 -- ahead of pg_catalog's. lock_tree_notify_resolved() calls pg_notify unqualified, so with this schema
 -- on the search_path the root is blocking again while the resolver is still deciding.
 SELECT dblink_connect('rr_w3', format('dbname=%s user=%s', current_database(), current_user));
+-- Since 1.7.0 every function pins search_path = pg_catalog, pg_temp, so a schema ahead of pg_catalog
+-- no longer reaches the unqualified pg_notify call. The pin is lifted from the two notifying
+-- functions for the length of this file's capture and put back below; test/35 checks the pin itself.
+ALTER FUNCTION lock_tree_notify(text, integer, integer, interval) RESET search_path;
+ALTER FUNCTION lock_tree_notify_resolved(text, integer, integer, interval) RESET search_path;
 CREATE SCHEMA lock_tree_rr_shadow;
 CREATE FUNCTION lock_tree_rr_shadow.pg_notify(channel text, payload text)
 RETURNS void
@@ -199,6 +204,10 @@ BEGIN
 END
 $disc$;
 DROP SCHEMA IF EXISTS lock_tree_rr_shadow CASCADE;
+ALTER FUNCTION lock_tree_notify(text, integer, integer, interval)
+  SET search_path = pg_catalog, pg_temp;
+ALTER FUNCTION lock_tree_notify_resolved(text, integer, integer, interval)
+  SET search_path = pg_catalog, pg_temp;
 DROP TABLE IF EXISTS lock_tree_rr_x;
 TRUNCATE lock_tree_alert;
 \o
