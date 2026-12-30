@@ -5,6 +5,8 @@
 
 Readable lock-wait trees for PostgreSQL 14 and later. 14 stays tested past its November 2026 end of life.
 
+![Terminal output of pg_lock_tree on PostgreSQL 18: lock_tree_text() shows an idle-in-transaction session at the root, an ALTER TABLE waiting on it and three reads queued behind, and lock_tree_command() prints the pg_terminate_backend step without running it.](https://github.com/apjapj/pg_incident_watch/raw/main/images/pg_lock_tree.png)
+
 When a database "hangs", it is usually one session at the front of a lock queue with everything
 else waiting politely behind it. This extension shows that queue as a tree, names the root
 blocker, and tells you what to run.
